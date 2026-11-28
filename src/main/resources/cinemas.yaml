@@ -1,0 +1,491 @@
+# Cinema master data: the single source of truth for names, districts and the ring assignment.
+# Verified against berlin.de and the OSM Ringbahn geometry on 2026-11-28 (docs/research/cinemas-masterdata.md).
+#
+#   id          our stable key (kebab-case), used everywhere in the API
+#   name        display name; berlinDeName is how berlin.de spells it
+#   district    Bezirk; ortsteil = Ortsteil (official names, not berlin.de's labels)
+#   chain       yorck | cinestar | uci | cinemaxx | cineplex | independent
+#   chainId     the cinema's ID at its chain's own source (Yorck Vista ID, CineStar API id, UCI site_id, CinemaxX cinemaId)
+#   berlinDeId  ID on berlin.de/kino (kinodetail.php/<id>), the fallback source
+cinemas:
+  - id: babylon-mitte
+    name: "Babylon Mitte"
+    berlinDeName: "Babylon"
+    address: "Rosa-Luxemburg-Str. 30, 10178 Berlin"
+    district: "Mitte"
+    ortsteil: "Mitte"
+    insideRing: true
+    chain: independent
+    berlinDeId: "30161"
+    notes: "berlin.de name is just 'Babylon'. berlin.de transit block lists stops in Schöneiche (bei Berlin) -> berlin.de geo-coordinates for this cinema are wrong; do not use them."
+  - id: central
+    name: "Central"
+    berlinDeName: "Central"
+    address: "Rosenthaler Str. 39, 10178 Berlin"
+    district: "Mitte"
+    ortsteil: "Mitte"
+    insideRing: true
+    chain: independent
+    berlinDeId: "30170"
+    notes: "Haus Schwarzenberg (OSM matches building 'Anne Frank Zentrum', same address)."
+  - id: hackesche-hoefe
+    name: "Hackesche Höfe Kino"
+    berlinDeName: "Hackesche Höfe Kino"
+    address: "Rosenthaler Str. 40-41, 10178 Berlin"
+    district: "Mitte"
+    ortsteil: "Mitte"
+    insideRing: true
+    chain: independent
+    berlinDeId: "30203"
+  - id: international
+    name: "Kino International"
+    berlinDeName: "International"
+    address: "Karl-Marx-Allee 33, 10178 Berlin"
+    district: "Mitte"
+    ortsteil: "Mitte"
+    insideRing: true
+    chain: yorck
+    chainId: "1009"
+    berlinDeId: "30206"
+  - id: cinestar-cubix
+    name: "CineStar Cubix am Alexanderplatz"
+    berlinDeName: "CineStar Cubix am Alexanderplatz"
+    address: "Rathausstr. 1, 10178 Berlin"
+    district: "Mitte"
+    ortsteil: "Mitte"
+    insideRing: true
+    chain: cinestar
+    chainId: "3"
+    berlinDeId: "32139"
+  - id: acud
+    name: "Acud"
+    berlinDeName: "Acud Kino"
+    address: "Veteranenstr. 21, 10119 Berlin"
+    district: "Mitte"
+    ortsteil: "Mitte"
+    insideRing: true
+    chain: independent
+    berlinDeId: "30151"
+    notes: "Owner marked unverified -> confirmed: ID 30151 = 'Acud Kino', current program present."
+  - id: kulturbrauerei
+    name: "CineStar Kino in der KulturBrauerei"
+    berlinDeName: "Kino in der KulturBrauerei Berlin"
+    address: "Schönhauser Allee 36, 10435 Berlin"
+    district: "Pankow"
+    ortsteil: "Prenzlauer Berg"
+    insideRing: true
+    chain: cinestar
+    chainId: "9"
+    berlinDeId: "30245"
+    notes: "berlin.de name has no 'CineStar' prefix."
+  - id: filmtheater-am-friedrichshain
+    name: "Filmtheater am Friedrichshain"
+    berlinDeName: "Filmtheater am Friedrichshain"
+    address: "Bötzowstr. 1-5, 10407 Berlin"
+    district: "Pankow"
+    ortsteil: "Prenzlauer Berg"
+    insideRing: true
+    chain: yorck
+    chainId: "1010"
+    berlinDeId: "30195"
+    notes: "Despite the name, located in Prenzlauer Berg (Bötzowkiez)."
+  - id: lichtblick
+    name: "Lichtblick"
+    berlinDeName: "Lichtblick"
+    address: "Kastanienallee 77, 10435 Berlin"
+    district: "Pankow"
+    ortsteil: "Prenzlauer Berg"
+    insideRing: true
+    chain: independent
+    berlinDeId: "30219"
+    notes: "berlin.de locality says 'Berlin - Mitte', but Kastanienallee 77 / 10435 is Prenzlauer Berg (OSM agrees). berlin.de label is wrong."
+  - id: kino-intimes
+    name: "Kino Intimes"
+    berlinDeName: "Kino Intimes"
+    address: "Boxhagener Str. 107, 10245 Berlin"
+    district: "Friedrichshain-Kreuzberg"
+    ortsteil: "Friedrichshain"
+    insideRing: true
+    chain: independent
+    berlinDeId: "30207"
+  - id: uci-luxe-mercedes-platz
+    name: "UCI Luxe Mercedes Platz"
+    berlinDeName: "UCI Luxe Mercedes Platz"
+    address: "Mildred-Harnack-Str. 13, 10243 Berlin"
+    district: "Friedrichshain-Kreuzberg"
+    ortsteil: "Friedrichshain"
+    insideRing: true
+    chain: uci
+    chainId: "82"
+    berlinDeId: "37112"
+    notes: "OSM names it 'UCI Luxe East Side Gallery'."
+  - id: tilsiter-lichtspiele
+    name: "Tilsiter-Lichtspiele"
+    berlinDeName: "Tilsiter-Lichtspiele"
+    address: "Richard-Sorge-Str. 25 a, 10249 Berlin"
+    district: "Friedrichshain-Kreuzberg"
+    ortsteil: "Friedrichshain"
+    insideRing: true
+    chain: independent
+    berlinDeId: "30235"
+  - id: b-ware-ladenkino
+    name: "B-ware! Ladenkino"
+    berlinDeName: "B-ware! Ladenkino"
+    address: "Gärtnerstr. 19, 10245 Berlin"
+    district: "Friedrichshain-Kreuzberg"
+    ortsteil: "Friedrichshain"
+    insideRing: true
+    chain: independent
+    berlinDeId: "35211"
+    notes: "Owner marked unverified -> confirmed: ID 35211 = 'B-ware! Ladenkino', large program (49 titles)."
+  - id: yorck
+    name: "Yorck"
+    berlinDeName: "Yorck/New Yorck"
+    address: "Yorckstr. 86, 10965 Berlin"
+    district: "Friedrichshain-Kreuzberg"
+    ortsteil: "Kreuzberg"
+    insideRing: true
+    chain: yorck
+    chainId: "1004"
+    berlinDeId: "30202"
+    notes: "berlin.de name 'Yorck/New Yorck' (both houses under one ID)."
+  - id: fsk
+    name: "fsk"
+    berlinDeName: "fsk"
+    address: "Segitzdamm 2, 10969 Berlin"
+    district: "Friedrichshain-Kreuzberg"
+    ortsteil: "Kreuzberg"
+    insideRing: true
+    chain: independent
+    berlinDeId: "30200"
+    notes: "At Oranienplatz."
+  - id: moviemento
+    name: "Moviemento"
+    berlinDeName: "Moviemento"
+    address: "Kottbusser Damm 22, 10967 Berlin"
+    district: "Friedrichshain-Kreuzberg"
+    ortsteil: "Kreuzberg"
+    insideRing: true
+    chain: independent
+    berlinDeId: "30223"
+  - id: sputnik-suedstern
+    name: "Sputnik Südstern"
+    berlinDeName: "Sputnik Südstern"
+    address: "Hasenheide 54, 10967 Berlin"
+    district: "Friedrichshain-Kreuzberg"
+    ortsteil: "Kreuzberg"
+    insideRing: true
+    chain: independent
+    berlinDeId: "31975"
+  - id: neues-off
+    name: "Neues Off"
+    berlinDeName: "Neues Off"
+    address: "Hermannstr. 20, 12049 Berlin"
+    district: "Neukölln"
+    ortsteil: "Neukölln"
+    insideRing: true
+    chain: yorck
+    chainId: "1006"
+    berlinDeId: "30224"
+  - id: passage
+    name: "Passage"
+    berlinDeName: "Passage"
+    address: "Karl-Marx-Str. 131-133, 12043 Berlin"
+    district: "Neukölln"
+    ortsteil: "Neukölln"
+    insideRing: true
+    chain: yorck
+    chainId: "1007"
+    berlinDeId: "30228"
+  - id: rollberg
+    name: "Rollberg"
+    berlinDeName: "Rollberg Kinos"
+    address: "Rollbergstr. 70, 12049 Berlin"
+    district: "Neukölln"
+    ortsteil: "Neukölln"
+    insideRing: true
+    chain: yorck
+    chainId: "1003"
+    berlinDeId: "30231"
+    notes: "berlin.de name 'Rollberg Kinos'. berlin.de PLZ 12049, OSM address point says 12053 - minor, keep 12049."
+  - id: wolf
+    name: "Wolf"
+    berlinDeName: "Wolf Kino"
+    address: "Weserstr. 59, 12045 Berlin"
+    district: "Neukölln"
+    ortsteil: "Neukölln"
+    insideRing: true
+    chain: independent
+    berlinDeId: "38197"
+    notes: "berlin.de name 'Wolf Kino'."
+  - id: odeon
+    name: "Odeon"
+    berlinDeName: "Odeon"
+    address: "Hauptstr. 116, 10827 Berlin"
+    district: "Tempelhof-Schöneberg"
+    ortsteil: "Schöneberg"
+    insideRing: true
+    chain: yorck
+    chainId: "1008"
+    berlinDeId: "30227"
+    notes: "Close to ring line (323 m, inside per OSM geometry)."
+  - id: xenon
+    name: "Xenon"
+    berlinDeName: "Xenon"
+    address: "Kolonnenstr. 5-6, 10827 Berlin"
+    district: "Tempelhof-Schöneberg"
+    ortsteil: "Schöneberg"
+    insideRing: true
+    chain: independent
+    berlinDeId: "30246"
+  - id: eva-lichtspiele
+    name: "Eva-Lichtspiele"
+    berlinDeName: "Eva-Lichtspiele"
+    address: "Blissestr. 18, 10713 Berlin"
+    district: "Charlottenburg-Wilmersdorf"
+    ortsteil: "Wilmersdorf"
+    insideRing: true
+    chain: independent
+    berlinDeId: "30189"
+  - id: bundesplatz-kino
+    name: "Bundesplatz-Kino"
+    berlinDeName: "Bundesplatz-Kino"
+    address: "Bundesplatz 14, 10715 Berlin"
+    district: "Charlottenburg-Wilmersdorf"
+    ortsteil: "Wilmersdorf"
+    insideRing: true
+    chain: independent
+    berlinDeId: "30166"
+    notes: "Close to ring line (141 m, inside per OSM geometry)."
+  - id: zoo-palast
+    name: "Zoo Palast"
+    berlinDeName: "Zoo Palast"
+    address: "Hardenbergstr. 29a, 10623 Berlin"
+    district: "Charlottenburg-Wilmersdorf"
+    ortsteil: "Charlottenburg"
+    insideRing: true
+    chain: independent
+    berlinDeId: "30241"
+  - id: delphi-filmpalast
+    name: "Delphi Filmpalast"
+    berlinDeName: "Delphi Filmpalast"
+    address: "Kantstr. 12 a, 10623 Berlin"
+    district: "Charlottenburg-Wilmersdorf"
+    ortsteil: "Charlottenburg"
+    insideRing: true
+    chain: yorck
+    chainId: "1013"
+    berlinDeId: "30184"
+  - id: delphi-lux
+    name: "delphi LUX"
+    berlinDeName: "Delphi LUX"
+    address: "Kantstr. 10, 10623 Berlin"
+    district: "Charlottenburg-Wilmersdorf"
+    ortsteil: "Charlottenburg"
+    insideRing: true
+    chain: yorck
+    chainId: "1001"
+    berlinDeId: "36969"
+    notes: "berlin.de spells it 'Delphi LUX'."
+  - id: kant-kino
+    name: "Kant Kino"
+    berlinDeName: "Kant Kino"
+    address: "Kantstr. 54, 10627 Berlin"
+    district: "Charlottenburg-Wilmersdorf"
+    ortsteil: "Charlottenburg"
+    insideRing: true
+    chain: yorck
+    chainId: "1019"
+    berlinDeId: "30208"
+  - id: filmkunst-66
+    name: "Filmkunst 66"
+    berlinDeName: "Filmkunst 66"
+    address: "Bleibtreustr. 12, 10623 Berlin"
+    district: "Charlottenburg-Wilmersdorf"
+    ortsteil: "Charlottenburg"
+    insideRing: true
+    chain: independent
+    berlinDeId: "30191"
+    notes: "Thin program on berlin.de: only 1 title / 1 showtime in the 28.11.-02.12. window - check whether berlin.de is a complete source for this house."
+  - id: cinema-paris
+    name: "Cinema Paris"
+    berlinDeName: "Cinema Paris"
+    address: "Kurfürstendamm 211, 10719 Berlin"
+    district: "Charlottenburg-Wilmersdorf"
+    ortsteil: "Charlottenburg"
+    insideRing: true
+    chain: yorck
+    chainId: "1012"
+    berlinDeId: "30173"
+  - id: klick
+    name: "KLICK"
+    berlinDeName: "KLICK Kino"
+    address: "Windscheidstr. 17, 10627 Berlin"
+    district: "Charlottenburg-Wilmersdorf"
+    ortsteil: "Charlottenburg"
+    insideRing: true
+    chain: independent
+    berlinDeId: "37946"
+    notes: "berlin.de name 'KLICK Kino'. Small program (4 titles / 5 showtimes, last date 30.11.)."
+  - id: cinemaxx-potsdamer-platz
+    name: "CinemaxX Potsdamer Platz"
+    berlinDeName: "CinemaxX Berlin"
+    address: "Potsdamer Str. 5, 10785 Berlin"
+    district: "Mitte"
+    ortsteil: "Tiergarten"
+    insideRing: true
+    chain: cinemaxx
+    chainId: "1107"
+    berlinDeId: "30176"
+    notes: "berlin.de name is 'CinemaxX Berlin' (address Potsdamer Str. 5 = Potsdamer Platz). berlin.de transit block lists 'S Zehlendorf' -> berlin.de coordinates wrong."
+  - id: babylon-kreuzberg
+    name: "Babylon Kreuzberg"
+    berlinDeName: "Babylon Kreuzberg"
+    address: "Dresdener Str. 126, 10999 Berlin"
+    district: "Friedrichshain-Kreuzberg"
+    ortsteil: "Kreuzberg"
+    insideRing: true
+    chain: yorck
+    chainId: "1002"
+    berlinDeId: "30158"
+    notes: "ID was unknown -> found: 30158 'Babylon Kreuzberg' (listed under B)."
+  - id: cineplex-neukoelln-arcaden
+    name: "Cineplex Neukölln Arcaden"
+    berlinDeName: "Cineplex Neukölln Arcaden"
+    address: "Karl-Marx-Str. 66, 12043 Berlin"
+    district: "Neukölln"
+    ortsteil: "Neukölln"
+    insideRing: true
+    chain: cineplex
+    berlinDeId: "30209"
+    notes: "Multiplex of the Cineplex chain. No chain adapter planned, so it is covered via berlin.de only. Inside, 1.5 km from ring line. 30 titles / 149 showtimes in 28.11.-02.12."
+  - id: zeughauskino
+    name: "Zeughauskino"
+    berlinDeName: "Zeughauskino"
+    address: "Unter den Linden 2, 10117 Berlin"
+    district: "Mitte"
+    ortsteil: "Mitte"
+    insideRing: true
+    chain: independent
+    berlinDeId: "30247"
+    notes: "Repertory cinema of the Deutsches Historisches Museum. Inside, 3.4 km from ring line. 8 titles / 8 showtimes."
+  - id: il-kino
+    name: "Il Kino"
+    berlinDeName: "Il Kino"
+    address: "Nansenstr. 22, 12047 Berlin"
+    district: "Neukölln"
+    ortsteil: "Neukölln"
+    insideRing: true
+    chain: independent
+    berlinDeId: "36448"
+    notes: "Independent arthouse. Inside, 1.8 km from ring line. 9 titles / 23 showtimes."
+  - id: filmrauschpalast
+    name: "Filmrauschpalast"
+    berlinDeName: "Filmrauschpalast"
+    address: "Lehrter Str. 35, 10557 Berlin"
+    district: "Mitte"
+    ortsteil: "Moabit"
+    insideRing: true
+    chain: independent
+    berlinDeId: "30193"
+    notes: "Independent. Inside, 0.5 km from ring line. 6 titles / 12 showtimes."
+  - id: zeiss-grossplanetarium
+    name: "Zeiss-Großplanetarium"
+    berlinDeName: "Zeiss-Großplanetarium"
+    address: "Prenzlauer Allee 80, 10405 Berlin"
+    district: "Pankow"
+    ortsteil: "Prenzlauer Berg"
+    insideRing: true
+    chain: independent
+    berlinDeId: "34147"
+    notes: "Planetarium shows rather than regular films; consider hiding by default or flagging as 'special'. Borderline: inside, only 86 m from ring line. 14 titles / 18 showtimes."
+  - id: kino-in-der-koenigstadt
+    name: "Kino in der Königstadt"
+    berlinDeName: "Kino & Bar in der Königstadt"
+    address: "Straßburger Str. 55, 10405 Berlin"
+    district: "Pankow"
+    ortsteil: "Prenzlauer Berg"
+    insideRing: true
+    chain: independent
+    berlinDeId: "37981"
+    notes: "Small house. Inside, 1.9 km from ring line. 2 titles / 2 showtimes."
+  - id: z-inema
+    name: "Z-inema"
+    berlinDeName: "Z-inema"
+    address: "Bergstr. 2, 10115 Berlin"
+    district: "Mitte"
+    ortsteil: "Mitte"
+    insideRing: true
+    chain: independent
+    berlinDeId: "32149"
+    notes: "Very small house. Inside, 2.2 km from ring line. 1 title / 1 showtime."
+  - id: cosima
+    name: "Cosima"
+    berlinDeName: "Cosima-Filmtheater"
+    address: "Sieglindestr. 10, 12159 Berlin"
+    district: "Tempelhof-Schöneberg"
+    ortsteil: "Friedenau"
+    insideRing: false
+    chain: independent
+    berlinDeId: "30183"
+    notes: "berlin.de name 'Cosima-Filmtheater'. Close to ring line (89 m, outside per OSM geometry)."
+  - id: adria
+    name: "Adria"
+    berlinDeName: "Adria Filmtheater"
+    address: "Schloßstr. 48, 12165 Berlin"
+    district: "Steglitz-Zehlendorf"
+    ortsteil: "Steglitz"
+    insideRing: false
+    chain: independent
+    berlinDeId: "30152"
+    notes: "berlin.de name 'Adria Filmtheater'."
+  - id: blauer-stern
+    name: "Blauer Stern"
+    berlinDeName: "Blauer Stern"
+    address: "Hermann-Hesse-Str. 11, 13156 Berlin"
+    district: "Pankow"
+    ortsteil: "Niederschönhausen"
+    insideRing: false
+    chain: yorck
+    chainId: "1011"
+    berlinDeId: "30162"
+  - id: toni-und-tonino
+    name: "Toni & Tonino"
+    berlinDeName: "Toni & Tonino"
+    address: "Max-Steinke Str. 43, 13086 Berlin"
+    district: "Pankow"
+    ortsteil: "Weißensee"
+    insideRing: false
+    chain: independent
+    berlinDeId: "30201"
+    notes: "berlin.de writes 'Max-Steinke Str.' (missing hyphen; street is Max-Steinke-Straße). OSM matched street only, not house number."
+  - id: union-friedrichshagen
+    name: "Union Friedrichshagen"
+    berlinDeName: "Union Friedrichshagen"
+    address: "Bölschestr. 69, 12587 Berlin"
+    district: "Treptow-Köpenick"
+    ortsteil: "Friedrichshagen"
+    insideRing: false
+    chain: independent
+    berlinDeId: "34524"
+  - id: arsenal
+    name: "Arsenal"
+    berlinDeName: "Arsenal"
+    address: "Gerichtstr. 53, 13347 Berlin"
+    district: "Mitte"
+    ortsteil: "Wedding"
+    insideRing: false
+    chain: independent
+    berlinDeId: "38567"
+    notes: "Arsenal's new home in the silent green Kulturquartier is commonly given as Gerichtstraße 35; berlin.de says 53 (OSM also has a no. 53 nearby). Confirm house number on arsenal-berlin.de and re-check the ring side if it changes (only ~150 m from the ring line). Close to ring line (146 m, outside per OSM geometry)."
+  - id: capitol-dahlem
+    name: "Capitol Dahlem"
+    berlinDeName: "Capitol Dahlem"
+    address: "Thielallee 36, 14195 Berlin"
+    district: "Steglitz-Zehlendorf"
+    ortsteil: "Dahlem"
+    insideRing: false
+    chain: yorck
+    chainId: "1005"
+    berlinDeId: "30168"
+    notes: "ID found: 30168 'Capitol Dahlem'. Owner gave no ring classification; geometry says outside (proposed insideRing: false)."

@@ -1,0 +1,16 @@
+# Gradle / Kotlin
+.gradle/
+build/
+.kotlin/
+
+# IDE
+.idea/
+*.iml
+.vscode/
+
+# Local secrets
+.env
+local.properties
+
+# Raw research downloads (36 MB). Tests use the copies in src/test/resources/fixtures/.
+research/samples/

@@ -1,0 +1,581 @@
+# Draft cinema master data, Phase 0 research (berlin.de directory, fetched 2026-11-28).
+# insideRing = owner's classification (not changed). See docs/research/cinemas-masterdata.md for doubts.
+# chainId: yorck = Vista cinema ID (session-id prefix), cinestar = /api/cinema/{id}, uci = site_id, cinemaxx = cinemaId. See docs/sources.md.
+cinemas:
+  - key: babylon-mitte
+    name: "Babylon"
+    berlinDeId: 30161
+    address: "Rosa-Luxemburg-Str. 30"
+    postalCode: "10178"
+    district: "Mitte"
+    ortsteil: "Mitte"
+    insideRing: true
+    chain: independent
+    chainId: null
+    verified: true
+    notes: "berlin.de name is just 'Babylon'. berlin.de transit block lists stops in Schöneiche (bei Berlin) -> berlin.de geo-coordinates for this cinema are wrong; do not use them."
+  - key: central
+    name: "Central"
+    berlinDeId: 30170
+    address: "Rosenthaler Str. 39"
+    postalCode: "10178"
+    district: "Mitte"
+    ortsteil: "Mitte"
+    insideRing: true
+    chain: independent
+    chainId: null
+    verified: true
+    notes: "Haus Schwarzenberg (OSM matches building 'Anne Frank Zentrum', same address)."
+  - key: hackesche-hoefe
+    name: "Hackesche Höfe Kino"
+    berlinDeId: 30203
+    address: "Rosenthaler Str. 40-41"
+    postalCode: "10178"
+    district: "Mitte"
+    ortsteil: "Mitte"
+    insideRing: true
+    chain: independent
+    chainId: null
+    verified: true
+    notes: ""
+  - key: international
+    name: "International"
+    berlinDeId: 30206
+    address: "Karl-Marx-Allee 33"
+    postalCode: "10178"
+    district: "Mitte"
+    ortsteil: "Mitte"
+    insideRing: true
+    chain: yorck
+    chainId: "1009"
+    verified: true
+    notes: ""
+  - key: cinestar-cubix
+    name: "CineStar Cubix am Alexanderplatz"
+    berlinDeId: 32139
+    address: "Rathausstr. 1"
+    postalCode: "10178"
+    district: "Mitte"
+    ortsteil: "Mitte"
+    insideRing: true
+    chain: cinestar
+    chainId: "3"
+    verified: true
+    notes: ""
+  - key: acud
+    name: "Acud Kino"
+    berlinDeId: 30151
+    address: "Veteranenstr. 21"
+    postalCode: "10119"
+    district: "Mitte"
+    ortsteil: "Mitte"
+    insideRing: true
+    chain: independent
+    chainId: null
+    verified: true
+    notes: "Owner marked unverified -> confirmed: ID 30151 = 'Acud Kino', current program present."
+  - key: kulturbrauerei
+    name: "Kino in der KulturBrauerei Berlin"
+    berlinDeId: 30245
+    address: "Schönhauser Allee 36"
+    postalCode: "10435"
+    district: "Pankow"
+    ortsteil: "Prenzlauer Berg"
+    insideRing: true
+    chain: cinestar
+    chainId: "9"
+    verified: true
+    notes: "berlin.de name has no 'CineStar' prefix."
+  - key: filmtheater-am-friedrichshain
+    name: "Filmtheater am Friedrichshain"
+    berlinDeId: 30195
+    address: "Bötzowstr. 1-5"
+    postalCode: "10407"
+    district: "Pankow"
+    ortsteil: "Prenzlauer Berg"
+    insideRing: true
+    chain: yorck
+    chainId: "1010"
+    verified: true
+    notes: "Despite the name, located in Prenzlauer Berg (Bötzowkiez)."
+  - key: lichtblick
+    name: "Lichtblick"
+    berlinDeId: 30219
+    address: "Kastanienallee 77"
+    postalCode: "10435"
+    district: "Pankow"
+    ortsteil: "Prenzlauer Berg"
+    insideRing: true
+    chain: independent
+    chainId: null
+    verified: true
+    notes: "berlin.de locality says 'Berlin - Mitte', but Kastanienallee 77 / 10435 is Prenzlauer Berg (OSM agrees). berlin.de label is wrong."
+  - key: kino-intimes
+    name: "Kino Intimes"
+    berlinDeId: 30207
+    address: "Boxhagener Str. 107"
+    postalCode: "10245"
+    district: "Friedrichshain-Kreuzberg"
+    ortsteil: "Friedrichshain"
+    insideRing: true
+    chain: independent
+    chainId: null
+    verified: true
+    notes: ""
+  - key: uci-luxe-mercedes-platz
+    name: "UCI Luxe Mercedes Platz"
+    berlinDeId: 37112
+    address: "Mildred-Harnack-Str. 13"
+    postalCode: "10243"
+    district: "Friedrichshain-Kreuzberg"
+    ortsteil: "Friedrichshain"
+    insideRing: true
+    chain: uci
+    chainId: "82"
+    verified: true
+    notes: "OSM names it 'UCI Luxe East Side Gallery'."
+  - key: tilsiter-lichtspiele
+    name: "Tilsiter-Lichtspiele"
+    berlinDeId: 30235
+    address: "Richard-Sorge-Str. 25 a"
+    postalCode: "10249"
+    district: "Friedrichshain-Kreuzberg"
+    ortsteil: "Friedrichshain"
+    insideRing: true
+    chain: independent
+    chainId: null
+    verified: true
+    notes: ""
+  - key: b-ware-ladenkino
+    name: "B-ware! Ladenkino"
+    berlinDeId: 35211
+    address: "Gärtnerstr. 19"
+    postalCode: "10245"
+    district: "Friedrichshain-Kreuzberg"
+    ortsteil: "Friedrichshain"
+    insideRing: true
+    chain: independent
+    chainId: null
+    verified: true
+    notes: "Owner marked unverified -> confirmed: ID 35211 = 'B-ware! Ladenkino', large program (49 titles)."
+  - key: yorck
+    name: "Yorck/New Yorck"
+    berlinDeId: 30202
+    address: "Yorckstr. 86"
+    postalCode: "10965"
+    district: "Friedrichshain-Kreuzberg"
+    ortsteil: "Kreuzberg"
+    insideRing: true
+    chain: yorck
+    chainId: "1004"
+    verified: true
+    notes: "berlin.de name 'Yorck/New Yorck' (both houses under one ID)."
+  - key: fsk
+    name: "fsk"
+    berlinDeId: 30200
+    address: "Segitzdamm 2"
+    postalCode: "10969"
+    district: "Friedrichshain-Kreuzberg"
+    ortsteil: "Kreuzberg"
+    insideRing: true
+    chain: independent
+    chainId: null
+    verified: true
+    notes: "At Oranienplatz."
+  - key: moviemento
+    name: "Moviemento"
+    berlinDeId: 30223
+    address: "Kottbusser Damm 22"
+    postalCode: "10967"
+    district: "Friedrichshain-Kreuzberg"
+    ortsteil: "Kreuzberg"
+    insideRing: true
+    chain: independent
+    chainId: null
+    verified: true
+    notes: ""
+  - key: sputnik-suedstern
+    name: "Sputnik Südstern"
+    berlinDeId: 31975
+    address: "Hasenheide 54"
+    postalCode: "10967"
+    district: "Friedrichshain-Kreuzberg"
+    ortsteil: "Kreuzberg"
+    insideRing: true
+    chain: independent
+    chainId: null
+    verified: true
+    notes: ""
+  - key: neues-off
+    name: "Neues Off"
+    berlinDeId: 30224
+    address: "Hermannstr. 20"
+    postalCode: "12049"
+    district: "Neukölln"
+    ortsteil: "Neukölln"
+    insideRing: true
+    chain: yorck
+    chainId: "1006"
+    verified: true
+    notes: ""
+  - key: passage
+    name: "Passage"
+    berlinDeId: 30228
+    address: "Karl-Marx-Str. 131-133"
+    postalCode: "12043"
+    district: "Neukölln"
+    ortsteil: "Neukölln"
+    insideRing: true
+    chain: yorck
+    chainId: "1007"
+    verified: true
+    notes: ""
+  - key: rollberg
+    name: "Rollberg Kinos"
+    berlinDeId: 30231
+    address: "Rollbergstr. 70"
+    postalCode: "12049"
+    district: "Neukölln"
+    ortsteil: "Neukölln"
+    insideRing: true
+    chain: yorck
+    chainId: "1003"
+    verified: true
+    notes: "berlin.de name 'Rollberg Kinos'. berlin.de PLZ 12049, OSM address point says 12053 - minor, keep 12049."
+  - key: wolf
+    name: "Wolf Kino"
+    berlinDeId: 38197
+    address: "Weserstr. 59"
+    postalCode: "12045"
+    district: "Neukölln"
+    ortsteil: "Neukölln"
+    insideRing: true
+    chain: independent
+    chainId: null
+    verified: true
+    notes: "berlin.de name 'Wolf Kino'."
+  - key: odeon
+    name: "Odeon"
+    berlinDeId: 30227
+    address: "Hauptstr. 116"
+    postalCode: "10827"
+    district: "Tempelhof-Schöneberg"
+    ortsteil: "Schöneberg"
+    insideRing: true
+    chain: yorck
+    chainId: "1008"
+    verified: true
+    notes: "Close to ring line (323 m, inside per OSM geometry)."
+  - key: xenon
+    name: "Xenon"
+    berlinDeId: 30246
+    address: "Kolonnenstr. 5-6"
+    postalCode: "10827"
+    district: "Tempelhof-Schöneberg"
+    ortsteil: "Schöneberg"
+    insideRing: true
+    chain: independent
+    chainId: null
+    verified: true
+    notes: ""
+  - key: eva-lichtspiele
+    name: "Eva-Lichtspiele"
+    berlinDeId: 30189
+    address: "Blissestr. 18"
+    postalCode: "10713"
+    district: "Charlottenburg-Wilmersdorf"
+    ortsteil: "Wilmersdorf"
+    insideRing: true
+    chain: independent
+    chainId: null
+    verified: true
+    notes: ""
+  - key: bundesplatz-kino
+    name: "Bundesplatz-Kino"
+    berlinDeId: 30166
+    address: "Bundesplatz 14"
+    postalCode: "10715"
+    district: "Charlottenburg-Wilmersdorf"
+    ortsteil: "Wilmersdorf"
+    insideRing: true
+    chain: independent
+    chainId: null
+    verified: true
+    notes: "Close to ring line (141 m, inside per OSM geometry)."
+  - key: zoo-palast
+    name: "Zoo Palast"
+    berlinDeId: 30241
+    address: "Hardenbergstr. 29a"
+    postalCode: "10623"
+    district: "Charlottenburg-Wilmersdorf"
+    ortsteil: "Charlottenburg"
+    insideRing: true
+    chain: independent
+    chainId: null
+    verified: true
+    notes: ""
+  - key: delphi-filmpalast
+    name: "Delphi Filmpalast"
+    berlinDeId: 30184
+    address: "Kantstr. 12 a"
+    postalCode: "10623"
+    district: "Charlottenburg-Wilmersdorf"
+    ortsteil: "Charlottenburg"
+    insideRing: true
+    chain: yorck
+    chainId: "1013"
+    verified: true
+    notes: ""
+  - key: delphi-lux
+    name: "Delphi LUX"
+    berlinDeId: 36969
+    address: "Kantstr. 10"
+    postalCode: "10623"
+    district: "Charlottenburg-Wilmersdorf"
+    ortsteil: "Charlottenburg"
+    insideRing: true
+    chain: yorck
+    chainId: "1001"
+    verified: true
+    notes: "berlin.de spells it 'Delphi LUX'."
+  - key: kant-kino
+    name: "Kant Kino"
+    berlinDeId: 30208
+    address: "Kantstr. 54"
+    postalCode: "10627"
+    district: "Charlottenburg-Wilmersdorf"
+    ortsteil: "Charlottenburg"
+    insideRing: true
+    chain: yorck
+    chainId: "1019"
+    verified: true
+    notes: ""
+  - key: filmkunst-66
+    name: "Filmkunst 66"
+    berlinDeId: 30191
+    address: "Bleibtreustr. 12"
+    postalCode: "10623"
+    district: "Charlottenburg-Wilmersdorf"
+    ortsteil: "Charlottenburg"
+    insideRing: true
+    chain: independent
+    chainId: null
+    verified: true
+    notes: "Thin program on berlin.de: only 1 title / 1 showtime in the 28.11.-02.12. window - check whether berlin.de is a complete source for this house."
+  - key: cinema-paris
+    name: "Cinema Paris"
+    berlinDeId: 30173
+    address: "Kurfürstendamm 211"
+    postalCode: "10719"
+    district: "Charlottenburg-Wilmersdorf"
+    ortsteil: "Charlottenburg"
+    insideRing: true
+    chain: yorck
+    chainId: "1012"
+    verified: true
+    notes: ""
+  - key: klick
+    name: "KLICK Kino"
+    berlinDeId: 37946
+    address: "Windscheidstr. 17"
+    postalCode: "10627"
+    district: "Charlottenburg-Wilmersdorf"
+    ortsteil: "Charlottenburg"
+    insideRing: true
+    chain: independent
+    chainId: null
+    verified: true
+    notes: "berlin.de name 'KLICK Kino'. Small program (4 titles / 5 showtimes, last date 30.11.)."
+  - key: cinemaxx-potsdamer-platz
+    name: "CinemaxX Berlin"
+    berlinDeId: 30176
+    address: "Potsdamer Str. 5"
+    postalCode: "10785"
+    district: "Mitte"
+    ortsteil: "Tiergarten"
+    insideRing: true
+    chain: cinemaxx
+    chainId: "1107"
+    verified: true
+    notes: "berlin.de name is 'CinemaxX Berlin' (address Potsdamer Str. 5 = Potsdamer Platz). berlin.de transit block lists 'S Zehlendorf' -> berlin.de coordinates wrong."
+  - key: babylon-kreuzberg
+    name: "Babylon Kreuzberg"
+    berlinDeId: 30158
+    address: "Dresdener Str. 126"
+    postalCode: "10999"
+    district: "Friedrichshain-Kreuzberg"
+    ortsteil: "Kreuzberg"
+    insideRing: true
+    chain: yorck
+    chainId: "1002"
+    verified: true
+    notes: "ID was unknown -> found: 30158 'Babylon Kreuzberg' (listed under B)."
+  # --- Added 2026-11-28 at the owner's request: extra inside-ring cinemas from the berlin.de directory ---
+  - key: cineplex-neukoelln-arcaden
+    name: "Cineplex Neukölln Arcaden"
+    berlinDeId: 30209
+    address: "Karl-Marx-Str. 66"
+    postalCode: "12043"
+    district: "Neukölln"
+    ortsteil: "Neukölln"
+    insideRing: true
+    chain: cineplex
+    chainId: null
+    verified: true
+    notes: "Multiplex of the Cineplex chain. No chain adapter planned, so it is covered via berlin.de only. Inside, 1.5 km from ring line. 30 titles / 149 showtimes in 28.11.-02.12."
+  - key: zeughauskino
+    name: "Zeughauskino"
+    berlinDeId: 30247
+    address: "Unter den Linden 2"
+    postalCode: "10117"
+    district: "Mitte"
+    ortsteil: "Mitte"
+    insideRing: true
+    chain: independent
+    chainId: null
+    verified: true
+    notes: "Repertory cinema of the Deutsches Historisches Museum. Inside, 3.4 km from ring line. 8 titles / 8 showtimes."
+  - key: il-kino
+    name: "Il Kino"
+    berlinDeId: 36448
+    address: "Nansenstr. 22"
+    postalCode: "12047"
+    district: "Neukölln"
+    ortsteil: "Neukölln"
+    insideRing: true
+    chain: independent
+    chainId: null
+    verified: true
+    notes: "Independent arthouse. Inside, 1.8 km from ring line. 9 titles / 23 showtimes."
+  - key: filmrauschpalast
+    name: "Filmrauschpalast"
+    berlinDeId: 30193
+    address: "Lehrter Str. 35"
+    postalCode: "10557"
+    district: "Mitte"
+    ortsteil: "Moabit"
+    insideRing: true
+    chain: independent
+    chainId: null
+    verified: true
+    notes: "Independent. Inside, 0.5 km from ring line. 6 titles / 12 showtimes."
+  - key: zeiss-grossplanetarium
+    name: "Zeiss-Großplanetarium"
+    berlinDeId: 34147
+    address: "Prenzlauer Allee 80"
+    postalCode: "10405"
+    district: "Pankow"
+    ortsteil: "Prenzlauer Berg"
+    insideRing: true
+    chain: independent
+    chainId: null
+    verified: true
+    notes: "Planetarium shows rather than regular films; consider hiding by default or flagging as 'special'. Borderline: inside, only 86 m from ring line. 14 titles / 18 showtimes."
+  - key: kino-in-der-koenigstadt
+    name: "Kino & Bar in der Königstadt"
+    berlinDeId: 37981
+    address: "Straßburger Str. 55"
+    postalCode: "10405"
+    district: "Pankow"
+    ortsteil: "Prenzlauer Berg"
+    insideRing: true
+    chain: independent
+    chainId: null
+    verified: true
+    notes: "Small house. Inside, 1.9 km from ring line. 2 titles / 2 showtimes."
+  - key: z-inema
+    name: "Z-inema"
+    berlinDeId: 32149
+    address: "Bergstr. 2"
+    postalCode: "10115"
+    district: "Mitte"
+    ortsteil: "Mitte"
+    insideRing: true
+    chain: independent
+    chainId: null
+    verified: true
+    notes: "Very small house. Inside, 2.2 km from ring line. 1 title / 1 showtime."
+  - key: cosima
+    name: "Cosima-Filmtheater"
+    berlinDeId: 30183
+    address: "Sieglindestr. 10"
+    postalCode: "12159"
+    district: "Tempelhof-Schöneberg"
+    ortsteil: "Friedenau"
+    insideRing: false
+    chain: independent
+    chainId: null
+    verified: true
+    notes: "berlin.de name 'Cosima-Filmtheater'. Close to ring line (89 m, outside per OSM geometry)."
+  - key: adria
+    name: "Adria Filmtheater"
+    berlinDeId: 30152
+    address: "Schloßstr. 48"
+    postalCode: "12165"
+    district: "Steglitz-Zehlendorf"
+    ortsteil: "Steglitz"
+    insideRing: false
+    chain: independent
+    chainId: null
+    verified: true
+    notes: "berlin.de name 'Adria Filmtheater'."
+  - key: blauer-stern
+    name: "Blauer Stern"
+    berlinDeId: 30162
+    address: "Hermann-Hesse-Str. 11"
+    postalCode: "13156"
+    district: "Pankow"
+    ortsteil: "Niederschönhausen"
+    insideRing: false
+    chain: yorck
+    chainId: "1011"
+    verified: true
+    notes: ""
+  - key: toni-und-tonino
+    name: "Toni & Tonino"
+    berlinDeId: 30201
+    address: "Max-Steinke Str. 43"
+    postalCode: "13086"
+    district: "Pankow"
+    ortsteil: "Weißensee"
+    insideRing: false
+    chain: independent
+    chainId: null
+    verified: true
+    notes: "berlin.de writes 'Max-Steinke Str.' (missing hyphen; street is Max-Steinke-Straße). OSM matched street only, not house number."
+  - key: union-friedrichshagen
+    name: "Union Friedrichshagen"
+    berlinDeId: 34524
+    address: "Bölschestr. 69"
+    postalCode: "12587"
+    district: "Treptow-Köpenick"
+    ortsteil: "Friedrichshagen"
+    insideRing: false
+    chain: independent
+    chainId: null
+    verified: true
+    notes: ""
+  - key: arsenal
+    name: "Arsenal"
+    berlinDeId: 38567
+    address: "Gerichtstr. 53"
+    postalCode: "13347"
+    district: "Mitte"
+    ortsteil: "Wedding"
+    insideRing: false
+    chain: independent
+    chainId: null
+    verified: true
+    notes: "Arsenal's new home in the silent green Kulturquartier is commonly given as Gerichtstraße 35; berlin.de says 53 (OSM also has a no. 53 nearby). Confirm house number on arsenal-berlin.de and re-check the ring side if it changes (only ~150 m from the ring line). Close to ring line (146 m, outside per OSM geometry)."
+  - key: capitol-dahlem
+    name: "Capitol Dahlem"
+    berlinDeId: 30168
+    address: "Thielallee 36"
+    postalCode: "14195"
+    district: "Steglitz-Zehlendorf"
+    ortsteil: "Dahlem"
+    insideRing: false  # proposed - owner did not classify; geometry: outside
+    chain: yorck
+    chainId: "1005"
+    verified: true
+    notes: "ID found: 30168 'Capitol Dahlem'. Owner gave no ring classification; geometry says outside (proposed insideRing: false)."

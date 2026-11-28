@@ -1,0 +1,86 @@
+package berlin.cinema.sources.cinemaxx
+
+import berlin.cinema.sources.HttpOutcome
+import berlin.cinema.sources.fetchText
+import io.ktor.client.HttpClient
+import io.ktor.client.request.accept
+import io.ktor.http.ContentType
+import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpMethod
+import io.ktor.http.parseServerSetCookieHeader
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlin.time.Clock
+import kotlin.time.Duration
+import kotlin.time.Instant
+
+/** The anonymous guest token, as the value of a `Cookie` request header. */
+internal data class GuestToken(val cookieHeader: String, val obtainedAt: Instant)
+
+internal sealed interface TokenResult {
+    data class Ok(val token: GuestToken) : TokenResult
+    data class Failed(val reason: String) : TokenResult
+}
+
+/**
+ * Gets and caches the CinemaxX guest token.
+ *
+ * `POST /api/microservice/auth/token` (no body) answers with the two tokens only as `Set-Cookie`
+ * headers. We keep them here and send them back by hand, instead of installing Ktor's
+ * `HttpCookies` plugin on the shared client: that would also send cookies to other sources.
+ *
+ * The access token lives 12 h; we reuse it for [reuseFor] (counted with the injected [clock]).
+ * The [Mutex] makes sure two concurrent fetches don't both request a token.
+ */
+internal class GuestTokens(
+    private val http: HttpClient,
+    private val clock: Clock,
+    private val reuseFor: Duration,
+) {
+    private val mutex = Mutex()
+    private var cached: GuestToken? = null
+
+    /** The cached token while it is young enough, otherwise a new one. */
+    suspend fun current(): TokenResult = mutex.withLock {
+        cached?.takeIf { clock.now() - it.obtainedAt < reuseFor }?.let(TokenResult::Ok) ?: requestNew()
+    }
+
+    /** Throws the cached token away and requests a new one, e.g. after a 401. */
+    suspend fun renew(): TokenResult = mutex.withLock { requestNew() }
+
+    private suspend fun requestNew(): TokenResult {
+        cached = null
+        val outcome = http.fetchText(TOKEN_URL) {
+            method = HttpMethod.Post
+            accept(ContentType.Application.Json)
+        }
+        return when (outcome) {
+            is HttpOutcome.Failed -> TokenResult.Failed("CinemaxX guest token: ${outcome.reason}")
+            is HttpOutcome.Ok -> tokenFrom(outcome.headers.getAll(HttpHeaders.SetCookie).orEmpty())
+        }
+    }
+
+    private fun tokenFrom(setCookieHeaders: List<String>): TokenResult {
+        // Ktor's parser throws on a malformed header; `runCatching` turns that into null (no suspend call inside).
+        val cookies = setCookieHeaders
+            .mapNotNull { runCatching { parseServerSetCookieHeader(it) }.getOrNull() }
+            .associate { it.name to it.value }
+        val missing = TOKEN_COOKIES.filter { cookies[it].isNullOrEmpty() }
+        if (missing.isNotEmpty()) return TokenResult.Failed("CinemaxX guest token: response sets no $missing cookie")
+
+        // Values are sent back exactly as received (Ktor's parser defaults to the RAW cookie encoding).
+        val token = GuestToken(
+            cookieHeader = TOKEN_COOKIES.joinToString("; ") { name -> "$name=${cookies[name]}" },
+            obtainedAt = clock.now(),
+        )
+        cached = token
+        return TokenResult.Ok(token)
+    }
+
+    private companion object {
+        const val TOKEN_URL = "$CINEMAXX_BASE_URL/api/microservice/auth/token"
+
+        /** Both are needed: the access token alone gets a 401. */
+        val TOKEN_COOKIES = listOf("microservicesToken", "microservicesRefreshToken")
+    }
+}

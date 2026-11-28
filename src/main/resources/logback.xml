@@ -1,0 +1,16 @@
+<configuration>
+    <!--
+      LOG_FORMAT selects the output by including exactly one appender definition:
+        plain (default) - readable lines for local development  (logback-plain.xml)
+        json            - one JSON object per line on Railway, MDC fields included (logback-json.xml)
+      Including only one file avoids an unreferenced appender, which would make logback
+      print its internal status log on every start.
+    -->
+    <include resource="logback-${LOG_FORMAT:-plain}.xml"/>
+
+    <logger name="io.netty" level="WARN"/>
+
+    <root level="INFO">
+        <appender-ref ref="CONSOLE"/>
+    </root>
+</configuration>

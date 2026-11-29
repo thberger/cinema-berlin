@@ -77,4 +77,51 @@ class AppConfigTest {
             assertTrue(key in error.message.orEmpty(), error.message)
         }
     }
+
+    @Test
+    fun `MCP is off without settings, open only on request, and WorkOS-protected with a domain`() {
+        assertEquals(McpAuthConfig.NotConfigured, AppConfig.fromEnv(emptyMap()).mcpAuth)
+        assertEquals(McpAuthConfig.None, AppConfig.fromEnv(mapOf("MCP_AUTH" to "NONE")).mcpAuth)
+
+        val workOs = AppConfig.fromEnv(
+            mapOf("WORKOS_AUTHKIT_DOMAIN" to "https://youthful-ginger-43.authkit.app/", "ALLOWED_USERS" to " user_01ABC , me@example.com,"),
+        )
+        assertEquals(
+            McpAuthConfig.WorkOs("youthful-ginger-43.authkit.app", AllowedUsers.Only(setOf("user_01ABC", "me@example.com"))),
+            workOs.mcpAuth,
+        )
+        val auth = workOs.mcpAuth as McpAuthConfig.WorkOs
+        assertEquals("https://youthful-ginger-43.authkit.app/oauth2/jwks", auth.jwksUrl)
+        assertEquals("http://localhost:8080/mcp", workOs.mcpResource)
+    }
+
+    @Test
+    fun `a WorkOS domain without an allowlist stops the start`() {
+        val error = assertFailsWith<IllegalArgumentException> { AppConfig.fromEnv(mapOf("WORKOS_AUTHKIT_DOMAIN" to "x.authkit.app")) }
+        assertTrue(error.message.orEmpty().startsWith("ALLOWED_USERS must be set"), error.message)
+
+        assertEquals(AllowedUsers.Everyone, (AppConfig.fromEnv(mapOf("WORKOS_AUTHKIT_DOMAIN" to "x.authkit.app", "ALLOWED_USERS" to "*")).mcpAuth as McpAuthConfig.WorkOs).allowedUsers)
+    }
+
+    @Test
+    fun `unusable MCP settings name the variable`() {
+        val cases = mapOf(
+            "MCP_AUTH" to mapOf("MCP_AUTH" to "basic"),
+            "WORKOS_AUTHKIT_DOMAIN" to mapOf("WORKOS_AUTHKIT_DOMAIN" to "https://x.authkit.app/oauth2", "ALLOWED_USERS" to "*"),
+        )
+        cases.forEach { (key, env) ->
+            val error = assertFailsWith<IllegalArgumentException> { AppConfig.fromEnv(env) }
+            assertTrue(key in error.message.orEmpty(), error.message)
+        }
+    }
+
+    @Test
+    fun `the allowlist matches user IDs exactly and e-mails without regard to case`() {
+        val allowed = AllowedUsers.Only(setOf("user_01ABC", "Me@Example.com"))
+
+        assertTrue(allowed.allows("user_01ABC", email = null))
+        assertFalse(allowed.allows("user_01abc", email = null))
+        assertTrue(allowed.allows("user_other", email = "me@example.COM"))
+        assertFalse(allowed.allows("user_other", email = "you@example.com"))
+    }
 }

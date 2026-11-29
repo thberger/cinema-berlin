@@ -4,9 +4,12 @@ import berlin.cinema.api.apiRoutes
 import berlin.cinema.api.healthRoutes
 import berlin.cinema.api.installCompression
 import berlin.cinema.api.webUi
+import berlin.cinema.auth.installMcp
+import berlin.cinema.auth.workOsJwks
 import berlin.cinema.config.AppConfig
 import berlin.cinema.config.CinemaCatalogLoader
 import berlin.cinema.config.GenreRulesLoader
+import berlin.cinema.config.McpAuthConfig
 import berlin.cinema.domain.CinemaCatalog
 import berlin.cinema.mcp.CinemaTools
 import berlin.cinema.mcp.mcpEndpoint
@@ -19,6 +22,7 @@ import berlin.cinema.service.Sources
 import berlin.cinema.service.launchDailyRefresh
 import berlin.cinema.sources.PoliteHttpConfig
 import berlin.cinema.sources.politeHttpClient
+import com.auth0.jwk.JwkProvider
 import io.ktor.http.HttpHeaders
 import io.ktor.server.application.Application
 import io.ktor.server.application.ApplicationStopped
@@ -82,6 +86,8 @@ fun Application.module(
     clock: Clock = Clock.System,
     // Loaded here, at startup, so a broken genre-rules.yaml stops the start instead of the first search.
     genreRules: GenreRules = GenreRulesLoader.loadDefault(),
+    // Where the keys that sign MCP access tokens come from; tests pass their own.
+    jwks: (McpAuthConfig.WorkOs) -> JwkProvider = ::workOsJwks,
 ): RefreshService {
     install(CallId) {
         // Reuse an incoming X-Request-Id or create one, and echo it back in the response.
@@ -115,9 +121,9 @@ fun Application.module(
     routing {
         healthRoutes()
         apiRoutes(refresh, search, catalog, clock, config.refreshAt)
-        mcpEndpoint(tools, catalog, config.publicBaseUrl)
         webUi()
     }
+    installMcp(config, jwks) { mcpEndpoint(tools, catalog, config.publicBaseUrl) }
 
     log.info("Cinema Berlin started, public base URL {}, daily refresh at {} Berlin time", config.publicBaseUrl, config.refreshAt)
     return refresh

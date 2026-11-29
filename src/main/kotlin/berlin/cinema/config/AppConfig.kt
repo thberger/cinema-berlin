@@ -7,7 +7,6 @@ import kotlin.time.Duration.Companion.minutes
 /**
  * Typed application configuration, read once at startup from environment variables.
  *
- * Later phases add their settings here (WorkOS).
  * Secrets and domains only ever come from the environment, never from files in the repo.
  */
 data class AppConfig(
@@ -22,7 +21,15 @@ data class AppConfig(
     val refreshCooldown: Duration = DEFAULT_REFRESH_COOLDOWN,
     /** Fetch at startup, because the cache is in memory. Turn it off while developing, to spare the sources. */
     val refreshOnStartup: Boolean = true,
+    /** How `/mcp` is protected; see [McpAuthConfig]. */
+    val mcpAuth: McpAuthConfig = McpAuthConfig.NotConfigured,
 ) {
+    /**
+     * The MCP server's URL: the OAuth resource identifier, the `aud` of its tokens, the Resource
+     * Indicator in WorkOS and the URL entered in Claude. All four must be exactly this string.
+     */
+    val mcpResource: String get() = "$publicBaseUrl/mcp"
+
     companion object {
         const val DEFAULT_PORT = 8080
         val DEFAULT_REFRESH_AT = LocalTime(14, 0)
@@ -71,7 +78,36 @@ data class AppConfig(
                 refreshAt = refreshAt,
                 refreshCooldown = cooldown,
                 refreshOnStartup = refreshOnStartup,
+                mcpAuth = mcpAuthFrom(env),
             )
+        }
+
+        /**
+         * `MCP_AUTH` is `workos` (the default) or `none`. With `workos`, `/mcp` needs
+         * `WORKOS_AUTHKIT_DOMAIN`, and then also `ALLOWED_USERS`; without the domain it stays off.
+         */
+        private fun mcpAuthFrom(env: Map<String, String>): McpAuthConfig {
+            val mode = env.nonBlank("MCP_AUTH")?.lowercase() ?: "workos"
+            require(mode == "workos" || mode == "none") { "MCP_AUTH must be workos or none, but was '$mode'" }
+            if (mode == "none") return McpAuthConfig.None
+
+            // Accept the domain the way the WorkOS dashboard shows it, with or without https://.
+            val domain = env.nonBlank("WORKOS_AUTHKIT_DOMAIN")?.removePrefix("https://")?.trimEnd('/')
+                ?: return McpAuthConfig.NotConfigured
+            require(domain.isNotEmpty() && '/' !in domain && ':' !in domain) {
+                "WORKOS_AUTHKIT_DOMAIN must be a host name like youthful-ginger-43.authkit.app, but was '$domain'"
+            }
+
+            val allowed = requireNotNull(env.nonBlank("ALLOWED_USERS")) {
+                "ALLOWED_USERS must be set when WORKOS_AUTHKIT_DOMAIN is: your WorkOS user ID (user_…) or e-mail, " +
+                    "comma-separated, or * to let everyone who can sign in use /mcp"
+            }
+            val allowedUsers = if (allowed == "*") {
+                AllowedUsers.Everyone
+            } else {
+                AllowedUsers.Only(allowed.split(',').map { it.trim() }.filter { it.isNotEmpty() }.toSet())
+            }
+            return McpAuthConfig.WorkOs(domain, allowedUsers)
         }
 
         /**

@@ -34,7 +34,8 @@ import kotlin.time.Instant
 /** Talks to `/mcp` with the SDK's own client, the way Claude does: initialize, list the tools, call them. */
 class McpEndpointTest {
 
-    private val config = AppConfig.fromEnv(mapOf("REFRESH_ON_STARTUP" to "false"))
+    // The endpoint itself, without authentication; McpAuthTest covers the OAuth layer.
+    private val config = AppConfig.fromEnv(mapOf("REFRESH_ON_STARTUP" to "false", "MCP_AUTH" to "none"))
 
     /** Saturday 2026-11-28, 19:00 in Berlin. */
     private val clock = FixedClock(Instant.parse("2026-11-28T18:00:00Z"))

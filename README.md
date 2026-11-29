@@ -3,7 +3,7 @@
 A Kotlin + Ktor service that collects today's showtimes from Berlin cinemas and serves them as a REST API, a small web UI and a remote MCP server for Claude.
 The full brief is in [`kino-berlin-startprompt-en.md`](kino-berlin-startprompt-en.md), and the source research is in [`docs/sources.md`](docs/sources.md).
 
-**Status:** Phase 7 (MCP server). The service fetches all five sources at startup and every day at 14:00 Berlin time, keeps the merged program for today and tomorrow in memory, and serves it as a JSON API under `/api`, as a web page at `/` and as a remote MCP server at `/mcp`. `/mcp` has no authentication yet: OAuth with WorkOS AuthKit follows in Phase 8, so don't expose the service publicly before that.
+**Status:** Phase 8 (OAuth). The service fetches all five sources at startup and every day at 14:00 Berlin time, keeps the merged program for today and tomorrow in memory, and serves it as a JSON API under `/api`, as a web page at `/` and as a remote MCP server at `/mcp`, which is protected with OAuth 2.1 via WorkOS AuthKit. The REST API and the page are open and read-only. Deployment to Railway follows in Phase 10.
 
 ## Run locally
 
@@ -43,7 +43,11 @@ The demo data covers every state the page shows: horror that is filtered out, fi
 | `REFRESH_COOLDOWN_MINUTES` | `15` | On-demand refreshes within this time after the last one are ignored |
 | `REFRESH_ON_STARTUP` | `true` | Fetch right after startup (the cache is in memory). Set it to `false` while developing, to spare the sources on every restart |
 
-Phase 8 adds the WorkOS settings.
+| `MCP_AUTH` | `workos` | `workos`: `/mcp` needs a WorkOS AuthKit token (see below). `none`: `/mcp` is open, for local development only |
+| `WORKOS_AUTHKIT_DOMAIN` | none | The AuthKit domain from the WorkOS dashboard, e.g. `youthful-ginger-43.authkit.app`. Without it (and without `MCP_AUTH=none`), `/mcp` is switched off and answers `503`, never open by accident |
+| `ALLOWED_USERS` | none | Required with `WORKOS_AUTHKIT_DOMAIN`. Who may use `/mcp`: WorkOS user IDs (`user_…`) and e-mail addresses, comma-separated, or `*` for everyone who can sign in. The service doesn't start without it, because anyone who can create an AuthKit account gets a valid token |
+
+None of these are secrets. The service needs no WorkOS API key: it only checks tokens against AuthKit's public keys.
 
 ## How fetching works
 
@@ -82,7 +86,31 @@ Try it locally with the demo data (`./gradlew runDemo`):
 curl -s http://localhost:8080/mcp -H "Content-Type: application/json" -H "Accept: application/json, text/event-stream" -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"list_showtimes","arguments":{"area":"inside_ring","until":"23:00"}}}'
 ```
 
-How to add it to Claude as a custom connector follows with the OAuth setup in Phase 8.
+### Authentication (OAuth 2.1 with WorkOS AuthKit)
+
+`/mcp` is an OAuth resource server as the MCP authorization spec describes; WorkOS AuthKit is the authorization server that signs users in and issues the tokens.
+
+- `/.well-known/oauth-protected-resource/mcp` (also at the root path) is the Protected Resource Metadata (RFC 9728): the resource `<PUBLIC_BASE_URL>/mcp` and AuthKit as its authorization server.
+- A request without a valid token gets `401` with `WWW-Authenticate: Bearer resource_metadata="…"`. That is how Claude finds out where to sign in.
+- A token counts only if AuthKit's published keys (JWKS, cached for a day) verify its signature, `iss` is the AuthKit domain, `aud` is exactly `<PUBLIC_BASE_URL>/mcp`, it hasn't expired, and it isn't one of WorkOS's AI-agent tokens. Anything else is `401` with `error="invalid_token"`.
+- A valid token of someone not in `ALLOWED_USERS` gets `403`, which Claude treats as final instead of asking to sign in again. The log names the refused user ID.
+
+### WorkOS setup (dashboard)
+
+1. Pick an environment (Staging is free) and copy the **AuthKit domain** from *Domains* into `WORKOS_AUTHKIT_DOMAIN`.
+2. *Connect → Configuration*: turn on **Client ID Metadata Document** (Claude registers itself this way) and, for older clients, **Dynamic Client Registration**.
+3. Add a **Resource Indicator** `<PUBLIC_BASE_URL>/mcp`, e.g. `https://cinema.up.railway.app/mcp`, and *Set as default*. It must be exactly the URL you give Claude: AuthKit puts it into the tokens' `aud`, and the service accepts no other.
+4. Decide who may sign in, and set `ALLOWED_USERS`:
+   - **User ID:** sign in once (step "Add to Claude" below). The service answers `403` and logs `"/mcp refused for user_…"`; put that ID into `ALLOWED_USERS` and restart. The ID is also under *Users* in the dashboard.
+   - **E-mail:** under *Authentication → Features → JWT Template*, add `{"email": {{ user.email }}}`, then list your e-mail address.
+5. Check AuthKit's metadata: `curl https://<AUTHKIT_DOMAIN>/.well-known/oauth-authorization-server` should show `"client_id_metadata_document_supported": true` and `"none"` among the token endpoint auth methods. Claude only uses CIMD with both; otherwise it falls back to Dynamic Client Registration.
+
+### Add to Claude
+
+- **claude.ai, Desktop and mobile:** *Settings → Connectors → Add custom connector*, name it, URL `<PUBLIC_BASE_URL>/mcp`. Claude finds AuthKit through the `401`, opens its sign-in page, and connects. Its callback is `https://claude.ai/api/mcp/auth_callback`; with CIMD nothing needs registering in WorkOS.
+- **Claude Code:** `claude mcp add --transport http kino-berlin <PUBLIC_BASE_URL>/mcp`, then sign in from `/mcp` in Claude Code.
+
+The REST API and the web page stay open and read-only. If they should be protected later, the simplest way that works with the page is an AuthKit login with an encrypted session cookie: `/login` redirects to AuthKit, `/auth/callback` exchanges the code using a WorkOS API key, checks `ALLOWED_USERS` and sets the cookie, and `/api` and `/` require it. That needs `WORKOS_CLIENT_ID`, `WORKOS_API_KEY` and two session keys, and stays separate from the MCP token flow.
 
 ## REST API
 
@@ -125,10 +153,10 @@ Cinema master data lives in [`src/main/resources/cinemas.yaml`](src/main/resourc
 
 | Package | Content | Phase |
 |---|---|---|
-| `config` | `AppConfig` (environment variables), `CinemaCatalogLoader` (`cinemas.yaml`), `GenreRulesLoader` (`genre-rules.yaml`) | 1, 2, 4 |
+| `config` | `AppConfig` (environment variables) with `McpAuthConfig`, `CinemaCatalogLoader` (`cinemas.yaml`), `GenreRulesLoader` (`genre-rules.yaml`) | 1, 2, 4, 8 |
 | `api` | HTTP routes (`/health`, `/api/...`), query parameter parsing, the JSON shapes (DTOs), JSON setup, the web UI route and compression | 1, 5, 6 |
 | `domain` | `Cinema`, `Showtime`, `Version`/`VersionKind`, `SourceResult`/`CinemaOutcome`, `CinemaCatalog` | 2, 4 |
 | `sources` | `SourceAdapter` contract, the polite HTTP client (rate limit, retries, robots rules), plus one package per source: `yorck`, `cinestar`, `uci`, `cinemaxx`, `berlinde` | 2–3 |
 | `service` | `mergeSources` (chain first, berlin.de fallback), `Refresher` (fetch plan), `RefreshService` (snapshot, cooldown), daily schedule, `ShowtimeSearch` (query, time window, area, film search, genre filter) | 2–4 |
 | `mcp` | MCP endpoint (stateless Streamable HTTP, DNS-rebinding protection) and the four tools with their text answers | 7 |
-| `auth` | OAuth resource server (WorkOS AuthKit) | 8 |
+| `auth` | `/mcp` as an OAuth resource server: token check against AuthKit's JWKS, `401` challenge, resource metadata, allowlist | 8 |

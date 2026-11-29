@@ -92,7 +92,7 @@ class ApiRoutesTest {
             body.query,
         )
         assertEquals(
-            listOf(ExcludedTitleDto("Bring Her Back", ReasonDto("source_genre", "genre 'Horror' (www.yorck.de)", "horror", "Horror", listOf("yorck")), 1)),
+            listOf(ExcludedTitleDto("Bring Her Back", ReasonDto("source_genre", "genre 'Horror' from Yorck", "horror", "Horror", listOf("yorck")), 1)),
             body.excludedTitles,
         )
         assertEquals(listOf("no_genre"), body.unclearTitles.single().reasons.map { it.code })

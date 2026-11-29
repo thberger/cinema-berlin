@@ -3,7 +3,7 @@
 A Kotlin + Ktor service that collects today's showtimes from Berlin cinemas and serves them as a REST API, a small web UI and a remote MCP server for Claude.
 The full brief is in [`kino-berlin-startprompt-en.md`](kino-berlin-startprompt-en.md), and the source research is in [`docs/sources.md`](docs/sources.md).
 
-**Status:** Phase 6 (web UI). The service fetches all five sources at startup and every day at 14:00 Berlin time, keeps the merged program for today and tomorrow in memory, and serves it as a JSON API under `/api` and as a web page at `/`. MCP follows in Phase 7.
+**Status:** Phase 7 (MCP server). The service fetches all five sources at startup and every day at 14:00 Berlin time, keeps the merged program for today and tomorrow in memory, and serves it as a JSON API under `/api`, as a web page at `/` and as a remote MCP server at `/mcp`. `/mcp` has no authentication yet: OAuth with WorkOS AuthKit follows in Phase 8, so don't expose the service publicly before that.
 
 ## Run locally
 
@@ -23,7 +23,7 @@ curl "http://localhost:8080/api/showtimes?area=inside_ring&lead=15&until=22:30"
 
 Then open http://localhost:8080/ for the web UI. Run the tests with `./gradlew test`.
 
-For work on the UI (or later MCP), run the app with made-up showtimes instead of the cinema sites, so restarts cost the sources nothing:
+For work on the UI or the MCP tools, run the app with made-up showtimes instead of the cinema sites, so restarts cost the sources nothing:
 
 ```bash
 ./gradlew runDemo
@@ -62,6 +62,27 @@ A single page at `/`: plain HTML, CSS and JavaScript in [`src/main/resources/web
 - **States:** "no data yet" after a start (retries by itself), API unreachable, a bad filter in a bookmark (with a reset), and no showings in the window.
 - **Fresh:** reloads every two minutes and when the page comes back into view, so started showings drop out.
 - **Nothing external:** no CDN, font service or tracker. A strict Content Security Policy makes the browser enforce that. Text answers are gzipped (a whole day shrinks from about 190 KB).
+
+## MCP server
+
+A remote MCP server at `/mcp` over Streamable HTTP, built with the official Kotlin SDK (0.16.0). It is **stateless**: every POST gets a fresh server session that is closed after the answer, so restarts can't break a client's session. GET and DELETE answer `405`. DNS-rebinding protection lets through only requests whose `Host` is localhost or the host of `PUBLIC_BASE_URL`.
+
+| Tool | What for | Arguments |
+|---|---|---|
+| `list_showtimes` | "What's on tonight inside the ring after 20:00 in OV?" | The parameters of `GET /api/showtimes` (`date`, `from`, `until`, `lead`, `area`, `film`, `versions`, `excludeGenres`), plus `limit` (default 100) |
+| `where_is_film_playing` | "Where is Hamnet playing today from 8 pm?" | `film` (required), `date`, `from`, `until` (default end of the day), `lead`, `area`, `versions`; no genre filter |
+| `list_cinemas` | Which cinemas are covered, valid area names | `area` |
+| `source_status` | How current the data is | none |
+
+The two search tools use the REST API's parameter names and its parser, so the rules and the error messages are the same. Answers are compact text, one line per showing, followed by the films left out by the genre filter, the films with an unclear genre, and the cinemas without current data. Bad arguments come back as tool errors that say what would have worked. The server's `instructions` explain versions, Berlin time and the genre filter to the model.
+
+Try it locally with the demo data (`./gradlew runDemo`):
+
+```bash
+curl -s http://localhost:8080/mcp -H "Content-Type: application/json" -H "Accept: application/json, text/event-stream" -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"list_showtimes","arguments":{"area":"inside_ring","until":"23:00"}}}'
+```
+
+How to add it to Claude as a custom connector follows with the OAuth setup in Phase 8.
 
 ## REST API
 
@@ -109,5 +130,5 @@ Cinema master data lives in [`src/main/resources/cinemas.yaml`](src/main/resourc
 | `domain` | `Cinema`, `Showtime`, `Version`/`VersionKind`, `SourceResult`/`CinemaOutcome`, `CinemaCatalog` | 2, 4 |
 | `sources` | `SourceAdapter` contract, the polite HTTP client (rate limit, retries, robots rules), plus one package per source: `yorck`, `cinestar`, `uci`, `cinemaxx`, `berlinde` | 2–3 |
 | `service` | `mergeSources` (chain first, berlin.de fallback), `Refresher` (fetch plan), `RefreshService` (snapshot, cooldown), daily schedule, `ShowtimeSearch` (query, time window, area, film search, genre filter) | 2–4 |
-| `mcp` | MCP server over Streamable HTTP | 7 |
+| `mcp` | MCP endpoint (stateless Streamable HTTP, DNS-rebinding protection) and the four tools with their text answers | 7 |
 | `auth` | OAuth resource server (WorkOS AuthKit) | 8 |

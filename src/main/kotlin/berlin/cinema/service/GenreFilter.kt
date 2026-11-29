@@ -79,7 +79,7 @@ sealed interface GenreReason {
 
     /** A source lists [genre], which contains the excluded [term] or one of its synonyms. Excludes. */
     data class SourceGenre(val term: String, val genre: String, val sources: Set<SourceId>) : GenreReason {
-        override val message get() = "genre '$genre' (${sources.joinToString { it.host }})"
+        override val message get() = "genre '$genre' from ${sources.sortedBy { it.ordinal }.joinToString { it.displayName }}"
     }
 
     /** genre-rules.yaml lists the title under `always` for [term]. Excludes. */

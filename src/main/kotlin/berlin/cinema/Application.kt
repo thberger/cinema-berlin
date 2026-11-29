@@ -8,6 +8,8 @@ import berlin.cinema.config.AppConfig
 import berlin.cinema.config.CinemaCatalogLoader
 import berlin.cinema.config.GenreRulesLoader
 import berlin.cinema.domain.CinemaCatalog
+import berlin.cinema.mcp.CinemaTools
+import berlin.cinema.mcp.mcpEndpoint
 import berlin.cinema.service.GenreRules
 import berlin.cinema.service.RefreshService
 import berlin.cinema.service.RefreshTrigger
@@ -108,10 +110,12 @@ fun Application.module(
     refreshScope.launchDailyRefresh(refresh, config.refreshAt, clock)
 
     val search = ShowtimeSearch(catalog, genreRules, clock)
+    val tools = CinemaTools(refresh, search, catalog, clock, config.refreshAt)
 
     routing {
         healthRoutes()
         apiRoutes(refresh, search, catalog, clock, config.refreshAt)
+        mcpEndpoint(tools, catalog, config.publicBaseUrl)
         webUi()
     }
 

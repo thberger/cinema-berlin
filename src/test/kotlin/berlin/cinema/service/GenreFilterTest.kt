@@ -104,7 +104,7 @@ class GenreFilterTest {
 
     @Test
     fun `every reason also reads as an English sentence`() {
-        assertEquals("genre 'Horrorfilm' (www.uci-kinowelt.de)", SourceGenre("horror", "Horrorfilm", setOf(SourceId.UCI)).message)
+        assertEquals("genre 'Horror' from Yorck, berlin.de", SourceGenre("horror", "Horror", setOf(SourceId.BERLIN_DE, SourceId.YORCK)).message)
         assertEquals("only berlin.de's single genre is known: 'Thriller'", OnlyBerlinDeGenre("Thriller").message)
     }
 

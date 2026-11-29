@@ -3,7 +3,33 @@
 A Kotlin + Ktor service that collects today's showtimes from Berlin cinemas and serves them as a REST API, a small web UI and a remote MCP server for Claude.
 The full brief is in [`kino-berlin-startprompt-en.md`](kino-berlin-startprompt-en.md), and the source research is in [`docs/sources.md`](docs/sources.md).
 
-**Status:** Phase 9 (tests). The service fetches all five sources at startup and every day at 14:00 Berlin time, keeps the merged program for today and tomorrow in memory, and serves it as a JSON API under `/api`, as a web page at `/` and as a remote MCP server at `/mcp`, which is protected with OAuth 2.1 via WorkOS AuthKit. The REST API and the page are open and read-only. Deployment to Railway follows in Phase 10.
+**Status:** all ten phases of the brief are built. The service fetches all five sources at startup and every day at 14:00 Berlin time, keeps the merged program for today and tomorrow in memory, and serves it as a JSON API under `/api`, as a web page at `/` and as a remote MCP server at `/mcp`, protected with OAuth 2.1 via WorkOS AuthKit. It deploys to Railway from the `Dockerfile`. Open: a login for the page and the REST API (both open and read-only for now, see [Authentication](#authentication-oauth-21-with-workos-authkit)).
+
+## Architecture
+
+```mermaid
+flowchart LR
+    subgraph sites["Cinema sites"]
+        yorck["yorck.de"]
+        cinestar["cinestar.de"]
+        uci["uci-kinowelt.de"]
+        cinemaxx["cinemaxx.de"]
+        berlinde["berlin.de/kino"]
+    end
+    sites -->|"polite HTTP client:<br/>rate limit, retries, robots rules"| adapters["Adapters<br/>one per source"]
+    adapters --> refresher["Refresher<br/>chains and berlin.de in parallel,<br/>then berlin.de as fallback"]
+    refresher --> snapshot[("Snapshot in memory<br/>today and tomorrow")]
+    snapshot --> search["ShowtimeSearch<br/>window, area, film,<br/>versions, genre filter"]
+    search --> rest["REST API<br/>/api/..."]
+    rest --> ui["Web UI<br/>/"]
+    search --> mcp["MCP server<br/>/mcp"]
+    workos["WorkOS AuthKit"] -. "signs tokens" .-> mcp
+    claude["Claude"] -->|"OAuth 2.1,<br/>Streamable HTTP"| mcp
+```
+
+- **Fetching** (`sources`, `service`): a refresh runs at startup, every day at 14:00 Berlin time and on demand. Each adapter returns, per cinema and date, whether its data is *current*, *not yet published*, *stale* or *unreachable*, checked against the requested date. Per cinema, the chain's own site wins, berlin.de is the fallback. The result replaces the previous snapshot as a whole.
+- **Searching** (`service`): one query model (`ShowtimeQuery`) serves all three interfaces, so the web UI, the REST API and Claude get the same rules and the same answers, including what is missing.
+- **Interfaces** (`api`, `mcp`, `auth`): the REST API and the page are read-only and open; `/mcp` is an OAuth resource server for tokens from WorkOS AuthKit.
 
 ## Run locally
 
@@ -21,7 +47,7 @@ curl http://localhost:8080/health
 curl "http://localhost:8080/api/showtimes?area=inside_ring&lead=15&until=22:30"
 ```
 
-Then open http://localhost:8080/ for the web UI. Run the tests with `./gradlew test`.
+Then open http://localhost:8080/ for the web UI (on Railway: `https://<domain>/`). Run the tests with `./gradlew test`.
 
 For work on the UI or the MCP tools, run the app with made-up showtimes instead of the cinema sites, so restarts cost the sources nothing:
 
@@ -49,11 +75,43 @@ The demo data covers every state the page shows: horror that is filtered out, fi
 
 None of these are secrets. The service needs no WorkOS API key: it only checks tokens against AuthKit's public keys.
 
-## How fetching works
+## Deploy to Railway
 
-- **When:** at startup, every day at 14:00, and on demand (with a cooldown). Each refresh fetches today and tomorrow and replaces the previous result completely.
-- **What:** the four chain sources and berlin.de at the same time, then berlin.de again only for chain cinemas whose chain had no current data. A cold start makes about 230 requests and takes about 6 minutes, because it also loads film details for the genres (up to 150 berlin.de film pages). Later refreshes make about 40.
-- **Politely:** one shared HTTP client with an identifying User-Agent, at least 1 s between two requests to the same host (2 s for berlin.de), retries with backoff for 5xx, 429 and network errors, timeouts, and gzip. Booking hosts and robots.txt-disallowed paths are blocked in the client, redirects included. There is no HTTP cache, deliberately (see [`docs/sources.md`](docs/sources.md) §8).
+Railway builds the `Dockerfile` in the repository root: a Gradle build on JDK 21, then an image with only a JRE 21 and the jars, running as an unprivileged user. The app listens on Railway's `PORT`. There is no `railway.json`: Railway's config-as-code file is deprecated for new services, and the few settings below live in the dashboard.
+
+### First deploy, in this order
+
+The public domain comes first, because `PUBLIC_BASE_URL`, the WorkOS Resource Indicator and the URL in Claude all derive from it and must match exactly.
+
+1. **Service:** *New Project → Deploy from GitHub repo* → this repository. The first deploy already runs: without variables, `/mcp` is simply off.
+2. **Domain:** *Settings → Networking → Generate Domain*, e.g. `cinema-berlin-production.up.railway.app`.
+3. **Health check:** *Settings → Deploy → Healthcheck Path* `/health`. It answers as soon as the server is up; the first fetch of the sources runs in the background.
+4. **Variables** (*Variables* tab):
+   - `PUBLIC_BASE_URL` = `https://<domain>` (no trailing slash)
+   - `SOURCE_CONTACT` = how the cinema sites can reach you (e-mail or URL)
+   - `WORKOS_AUTHKIT_DOMAIN` = your AuthKit domain
+   - `ALLOWED_USERS` = your e-mail (with the WorkOS JWT template) or your `user_…` ID. If you don't know the ID yet, put in a placeholder such as `user_unknown`, sign in once from Claude, and copy the ID from the log line `/mcp refused for user_…`.
+   - `PORT` comes from Railway; `LOG_FORMAT` is already `json` in the image.
+5. **WorkOS:** add the Resource Indicator `https://<domain>/mcp` and turn on CIMD ([WorkOS setup](#workos-setup-dashboard)).
+6. **Claude:** add the connector `https://<domain>/mcp` ([Add to Claude](#add-to-claude)).
+7. **Check:** `https://<domain>/` is the web UI. About six minutes after a deploy, when the first fetch is done, `https://<domain>/api/sources/status` shows every source.
+
+### Good to know
+
+- **Every deploy or restart fetches every source again** (about 230 requests and six minutes; meanwhile the page says there is no data yet), because the cache lives in memory. Set *Settings → Source → Watch Paths* to `src/main/**`, `build.gradle.kts`, `settings.gradle.kts`, `gradle/**` and `Dockerfile`, so that changes to the README, docs or tests don't redeploy.
+- **One replica.** Each instance would fetch the sources on its own and keep its own snapshot and cooldown.
+- **Memory:** the JVM uses 75 % of the container's limit as heap; 512 MB is enough. An `OutOfMemoryError` ends the process, and the default restart policy (*On Failure*) starts it again.
+- **Logs** are JSON lines with the request ID (`callId`) of each request.
+
+Try the image locally (needs Docker):
+
+```bash
+docker build -t cinema-berlin .
+```
+
+```bash
+docker run --rm -p 8080:8080 -e REFRESH_ON_STARTUP=false cinema-berlin
+```
 
 ## Web UI
 
@@ -146,6 +204,12 @@ One query (`ShowtimeQuery`) serves the REST API, the web UI and MCP. Every part 
 - only berlin.de's single genre is known and it is a related one (*Thriller*, *Mystery*).
 
 Each result also lists the excluded titles with their reason, the cinemas in the area without current data, the berlin.de fallbacks, and the time of the data.
+
+## How fetching works
+
+- **When:** at startup, every day at 14:00, and on demand (with a cooldown). Each refresh fetches today and tomorrow and replaces the previous result completely.
+- **What:** the four chain sources and berlin.de at the same time, then berlin.de again only for chain cinemas whose chain had no current data. A cold start makes about 230 requests and takes about 6 minutes, because it also loads film details for the genres (up to 150 berlin.de film pages). Later refreshes make about 40.
+- **Politely:** one shared HTTP client with an identifying User-Agent, at least 1 s between two requests to the same host (2 s for berlin.de), retries with backoff for 5xx, 429 and network errors, timeouts, and gzip. Booking hosts and robots.txt-disallowed paths are blocked in the client, redirects included. There is no HTTP cache, deliberately (see [`docs/sources.md`](docs/sources.md) §8).
 
 ## Tests
 

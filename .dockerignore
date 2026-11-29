@@ -1,0 +1,9 @@
+# An allowlist: only what the image build needs goes into the build context. Everything else
+# (build output, the 36 MB of research samples, test fixtures, docs, IDE files) stays out.
+*
+!gradlew
+!gradle/
+!settings.gradle.kts
+!build.gradle.kts
+!gradle.properties
+!src/main/

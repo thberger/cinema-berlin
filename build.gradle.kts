@@ -69,6 +69,21 @@ tasks.test {
     useJUnitPlatform()
 }
 
+// Downloads every jar the main build needs, without compiling anything. The Dockerfile runs it in a
+// layer of its own before copying the sources, so a code change doesn't fetch the dependencies again.
+// `files(...)` is lazy: the configurations are resolved only when the task runs, which keeps it
+// compatible with the configuration cache.
+tasks.register("downloadDependencies") {
+    group = "build setup"
+    description = "Downloads the main build's dependencies (used by the Dockerfile)."
+    val needed = files(
+        configurations.matching {
+            it.isCanBeResolved && (it.name in setOf("compileClasspath", "runtimeClasspath") || it.name.startsWith("kotlinCompiler"))
+        },
+    )
+    doLast { logger.lifecycle("${needed.files.size} dependency files ready") }
+}
+
 // The app with made-up showtimes (src/test/kotlin/berlin/cinema/dev/DemoServer.kt), for UI and MCP work
 // without touching the cinema sites. It runs from the test classpath, so it never ships.
 tasks.register<JavaExec>("runDemo") {

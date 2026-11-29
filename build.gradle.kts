@@ -34,6 +34,8 @@ dependencies {
     implementation(libs.ktor.client.core)
     implementation(libs.ktor.client.cio)
     implementation(libs.ktor.client.content.negotiation)
+    // gzip/deflate: sends Accept-Encoding and decompresses (Yorck's page is 3 MB uncompressed)
+    implementation(libs.ktor.client.encoding)
 
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.kotlinx.coroutines.core)

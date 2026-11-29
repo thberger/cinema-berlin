@@ -2,8 +2,18 @@ package berlin.cinema
 
 import berlin.cinema.api.healthRoutes
 import berlin.cinema.config.AppConfig
+import berlin.cinema.config.CinemaCatalogLoader
+import berlin.cinema.domain.CinemaCatalog
+import berlin.cinema.service.RefreshService
+import berlin.cinema.service.RefreshTrigger
+import berlin.cinema.service.Refresher
+import berlin.cinema.service.Sources
+import berlin.cinema.service.launchDailyRefresh
+import berlin.cinema.sources.PoliteHttpConfig
+import berlin.cinema.sources.politeHttpClient
 import io.ktor.http.HttpHeaders
 import io.ktor.server.application.Application
+import io.ktor.server.application.ApplicationStopped
 import io.ktor.server.application.install
 import io.ktor.server.application.log
 import io.ktor.server.engine.embeddedServer
@@ -13,7 +23,14 @@ import io.ktor.server.plugins.callid.callIdMdc
 import io.ktor.server.plugins.callid.generate
 import io.ktor.server.plugins.calllogging.CallLogging
 import io.ktor.server.routing.routing
+import kotlinx.coroutines.CoroutineName
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.job
+import kotlinx.coroutines.launch
 import org.slf4j.event.Level
+import kotlin.time.Clock
 
 /**
  * Entry point. It reads the configuration once, then starts Netty.
@@ -28,14 +45,29 @@ fun main() {
 }
 
 /**
- * Wires the whole application: plugins and routes.
- *
- * It is an extension function on [Application] rather than a class with an `init` method,
- * so `main` and tests (`testApplication { application { module(config) } }`) call the same
- * code. Dependencies come in as parameters, which keeps this plain constructor injection
- * with no DI container.
+ * Production wiring: the real catalog, the shared polite HTTP client and the real adapters.
+ * Everything else is in the other [module], which tests call with fake sources.
  */
 fun Application.module(config: AppConfig) {
+    val catalog = CinemaCatalogLoader.loadDefault()
+    val http = politeHttpClient(PoliteHttpConfig(contact = config.sourceContact))
+    // The client owns connection pools and threads; close it when the server stops.
+    monitor.subscribe(ApplicationStopped) { http.close() }
+    if (config.sourceContact == null) {
+        log.warn("SOURCE_CONTACT is not set: the User-Agent sent to the cinema sites has no contact address")
+    }
+    module(config, catalog, Sources.production(http, catalog))
+}
+
+/**
+ * Wires the whole application for the given [sources]: plugins, the refresh and the routes.
+ *
+ * It is an extension function on [Application] rather than a class with an `init` method,
+ * so `main` and tests (`testApplication { application { module(config, catalog, fakes) } }`) call
+ * the same code. Dependencies come in as parameters, which keeps this plain constructor injection
+ * with no DI container.
+ */
+fun Application.module(config: AppConfig, catalog: CinemaCatalog, sources: Sources, clock: Clock = Clock.System): RefreshService {
     install(CallId) {
         // Reuse an incoming X-Request-Id or create one, and echo it back in the response.
         header(HttpHeaders.XRequestId)
@@ -50,9 +82,21 @@ fun Application.module(config: AppConfig) {
         disableDefaultColors()
     }
 
+    // A child of the application's coroutine scope, so stopping the server cancels every refresh.
+    // SupervisorJob: one failed coroutine doesn't cancel its siblings. Dispatchers.Default, because
+    // parsing pages is CPU work that shouldn't run on Netty's request threads.
+    val refreshScope = CoroutineScope(coroutineContext + SupervisorJob(coroutineContext.job) + Dispatchers.Default + CoroutineName("refresh"))
+    val refresh = RefreshService(Refresher(sources, catalog)::fetch, catalog, clock, refreshScope, config.refreshCooldown)
+    if (config.refreshOnStartup) {
+        // The cache is in memory, so after a restart it is empty until the first refresh.
+        refreshScope.launch { refresh.refresh(RefreshTrigger.STARTUP) }
+    }
+    refreshScope.launchDailyRefresh(refresh, config.refreshAt, clock)
+
     routing {
         healthRoutes()
     }
 
-    log.info("Cinema Berlin started, public base URL {}", config.publicBaseUrl)
+    log.info("Cinema Berlin started, public base URL {}, daily refresh at {} Berlin time", config.publicBaseUrl, config.refreshAt)
+    return refresh
 }

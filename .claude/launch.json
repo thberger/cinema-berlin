@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "cinema-berlin",
+      "runtimeExecutable": "./gradlew",
+      "runtimeArgs": ["run", "--console=plain"],
+      "port": 8080
+    }
+  ]
+}

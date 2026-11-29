@@ -35,7 +35,8 @@ import kotlin.time.Instant
 /**
  * A fake www.cinemaxx.de on Ktor's MockEngine. The token endpoint hands out numbered fake tokens
  * (`fake-access-1`, `fake-access-2`, ...); the films endpoint answers 401 unless the request
- * carries both cookies of a token that [accepts] allows, like the real proxy.
+ * carries both cookies of a token that [accepts] allows, plus the two `…ExpirationTime` cookies,
+ * like the real proxy since 2026-11-29. The Cloudflare cookies it sets are not required.
  */
 private class FakeCinemaxx(
     /** Films JSON by `showingDate`. A date that isn't in the map gets an HTTP 500. */
@@ -64,6 +65,9 @@ private class FakeCinemaxx(
                 "microservicesToken=fake-access-$number; path=/; HttpOnly; Secure; SameSite=None;",
                 "microservicesRefreshToken=fake-refresh-$number; path=/; HttpOnly; Secure; SameSite=None;",
                 "accessTokenExpirationTime=2026-11-29T09%3A40%3A00Z; path=/; Secure; SameSite=None;",
+                "refreshTokenExpirationTime=2026-12-05T21%3A40%3A00Z; path=/; Secure; SameSite=None;",
+                "__cf_bm=fake-bot-management; HttpOnly; SameSite=None; Secure; Path=/; Domain=cinemaxx.de",
+                "__cflb=fake-load-balancer; HttpOnly; SameSite=None; Secure; Path=/",
             )
         } else {
             emptyList()
@@ -80,8 +84,9 @@ private class FakeCinemaxx(
         return respond(body, HttpStatusCode.OK, headersOf(JSON_CONTENT_TYPE))
     }
 
-    /** The token number if the Cookie header has the matching access *and* refresh token. */
+    /** The token number if the Cookie header has the matching access *and* refresh token, and both expiry cookies. */
     private fun tokenNumber(cookieHeader: String): Int? {
+        if ("accessTokenExpirationTime=" !in cookieHeader || "refreshTokenExpirationTime=" !in cookieHeader) return null
         val number = Regex("""microservicesToken=fake-access-(\d+)""").find(cookieHeader)?.groupValues?.get(1)
         return number?.takeIf { "microservicesRefreshToken=fake-refresh-$it" in cookieHeader }?.toInt()
     }
@@ -164,7 +169,12 @@ class CinemaxxAdapterTest {
             filmsRequest.url.parameters.names().associateWith { filmsRequest.url.parameters[it] },
         )
         assertEquals("application/json", filmsRequest.headers[HttpHeaders.Accept])
-        assertEquals("microservicesToken=fake-access-1; microservicesRefreshToken=fake-refresh-1", filmsRequest.headers[HttpHeaders.Cookie])
+        // Every cookie of the token response goes back, except Cloudflare's own.
+        assertEquals(
+            "microservicesToken=fake-access-1; microservicesRefreshToken=fake-refresh-1; " +
+                "accessTokenExpirationTime=2026-11-29T09%3A40%3A00Z; refreshTokenExpirationTime=2026-12-05T21%3A40%3A00Z",
+            filmsRequest.headers[HttpHeaders.Cookie],
+        )
     }
 
     @Test

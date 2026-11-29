@@ -25,9 +25,14 @@ internal sealed interface TokenResult {
 /**
  * Gets and caches the CinemaxX guest token.
  *
- * `POST /api/microservice/auth/token` (no body) answers with the two tokens only as `Set-Cookie`
+ * `POST /api/microservice/auth/token` (no body) answers with the tokens only as `Set-Cookie`
  * headers. We keep them here and send them back by hand, instead of installing Ktor's
  * `HttpCookies` plugin on the shared client: that would also send cookies to other sources.
+ *
+ * Every cookie of that response goes back, except Cloudflare's own (`__cf_bm`, `__cflb`), which
+ * aren't needed and expire long before the token. The two tokens alone were enough on 2026-11-28;
+ * since 2026-11-29 the proxy answers 401 unless the `…ExpirationTime` cookies come along too.
+ * Sending all of them covers the next cookie of that kind as well.
  *
  * The access token lives 12 h; we reuse it for [reuseFor] (counted with the injected [clock]).
  * The [Mutex] makes sure two concurrent fetches don't both request a token, neither at the start
@@ -76,9 +81,11 @@ internal class GuestTokens(
         val missing = TOKEN_COOKIES.filter { cookies[it].isNullOrEmpty() }
         if (missing.isNotEmpty()) return TokenResult.Failed("CinemaxX guest token: response sets no $missing cookie")
 
-        // Values are sent back exactly as received (Ktor's parser defaults to the RAW cookie encoding).
+        // Values are sent back exactly as received (Ktor's parser defaults to the RAW cookie encoding),
+        // in the order of the response; `associate` keeps that order.
         val token = GuestToken(
-            cookieHeader = TOKEN_COOKIES.joinToString("; ") { name -> "$name=${cookies[name]}" },
+            cookieHeader = cookies.filterKeys { !it.startsWith(CLOUDFLARE_COOKIE_PREFIX) }
+                .entries.joinToString("; ") { (name, value) -> "$name=$value" },
             obtainedAt = clock.now(),
         )
         cached = token
@@ -88,7 +95,9 @@ internal class GuestTokens(
     private companion object {
         const val TOKEN_URL = "$CINEMAXX_BASE_URL/api/microservice/auth/token"
 
-        /** Both are needed: the access token alone gets a 401. */
+        /** Without both, the response is no usable token; the access token alone gets a 401. */
         val TOKEN_COOKIES = listOf("microservicesToken", "microservicesRefreshToken")
+
+        const val CLOUDFLARE_COOKIE_PREFIX = "__cf"
     }
 }

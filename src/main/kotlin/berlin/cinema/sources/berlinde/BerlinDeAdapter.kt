@@ -43,12 +43,15 @@ import kotlin.time.Instant
  * The warnings concern the whole fetch, so each date's result carries all of them.
  *
  * @param maxFilmPagesPerFetch the most film pages (genres) to request in one fetch; films over the
- *   limit have no genres this time and are fetched in a later run.
+ *   limit have no genres this time and are fetched in a later run. 150 covers a whole cold start
+ *   (about 130 films today and tomorrow) in one refresh, which costs about 4 extra minutes at 2 s per
+ *   page. With one refresh a day, a lower limit would leave films without genres, and so outside the
+ *   horror filter, for days after every restart. Warm refreshes only fetch the few new films.
  */
 class BerlinDeAdapter(
     private val http: HttpClient,
     private val clock: Clock = Clock.System,
-    maxFilmPagesPerFetch: Int = 40,
+    maxFilmPagesPerFetch: Int = 150,
 ) : SourceAdapter {
 
     override val id: SourceId = SourceId.BERLIN_DE

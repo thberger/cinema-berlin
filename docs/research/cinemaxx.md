@@ -13,6 +13,7 @@ UA: `cinema-berlin-research/0.1 (personal non-commercial showtime research)`.
   The chunk `1793-*.js` (ShowingListing) calls it with `{showingDate, minEmbargoLevel: Level3 (=3), includesSession: true, includeSessionAttributes: true}` when a specific date is selected.
 - Auth: the proxy answers **401 with an empty body** unless it gets the guest-token cookies. These cookies are set by `POST /api/microservice/auth/token` (no body). Every HTML page response also sets them.
   I verified that `microservicesToken` + `microservicesRefreshToken` are enough. `microservicesToken` alone gives 401. Cloudflare cookies (`__cf_bm`, `__cflb`) are not needed.
+  **Changed on 2026-11-29:** the token response now also sets `refreshTokenExpirationTime`, and the proxy answers 401 unless `accessTokenExpirationTime` and `refreshTokenExpirationTime` come back too (checked by hand: the two tokens alone 401, tokens + both expiry cookies 200, Cloudflare cookies still not needed). The adapter therefore sends back every cookie of the token response except `__cf*`.
 - There is no API key and no Bearer header. (The bundle mentions `MICROSERVICE_API_KEY`, but that is only for the server-side path.)
 
 ## 2. Endpoints (all on `https://www.cinemaxx.de`, JSON, UTF-8, gzip)

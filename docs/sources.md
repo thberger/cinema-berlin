@@ -115,7 +115,7 @@ Match genres case-insensitively by substring (`horror`, so `Horrorfilm` also mat
 
 ## 8. Recommended fetch plan and HTTP client rules
 
-**Per full refresh (today + tomorrow; once a day at 14:00 plus on demand, see §9.1):** Yorck 1 + CineStar 2 + UCI 1 + CinemaxX 2–3 + berlin.de ~30 = **~37 requests**, spread over 5 hosts. A cold start adds detail requests: Yorck genres ~46, berlin.de film pages ~200–300, spread over several runs (≤ 30 per run). After that only a few new films per week are added.
+**Per full refresh (today + tomorrow; once a day at 14:00 plus on demand, see §9.1):** Yorck 1 + CineStar 2 + UCI 1 + CinemaxX 2–3 + berlin.de ~30 = **~37 requests**, spread over 5 hosts. A cold start adds detail requests: Yorck genres ~46, berlin.de film pages ~130 (only the films of today and tomorrow; 126 in the first live run), all in one run (≤ 150 per run). After that only a few new films per week are added.
 
 HTTP client rules (all learned from tonight's responses):
 - Use **one rate limiter per host** (≥ 1 s; 2 s for berlin.de is polite and still fast enough). Send requests sequentially per host and in parallel across hosts.
@@ -141,6 +141,7 @@ HTTP client rules (all learned from tonight's responses):
 - On a **Tuesday/Wednesday**, check when Thursday's program appears in each source, and confirm the `NotYetPublished` logic.
 - A **stale berlin.de page** has not been captured yet, so there is no fixture for it. Capture one when a cinema misses the week update. Until then, build a synthetic fixture.
 - **Thin berlin.de programs:** check Filmkunst 66 (1 showtime), KLICK (5) and Babylon Mitte against the cinemas' own sites.
+- **First live refresh (2026-11-29 13:14, Phase 3):** 202 s, 555 showtimes today and 436 tomorrow. Yorck, CineStar and UCI current; CinemaxX 401 (token change, fixed the same day, see cinemaxx.md), served from berlin.de meanwhile. berlin.de lists Filmkunst 66 only for today, so tomorrow it is stale. The berlin.de film-page limit (40 per refresh) left 86 films without genres on the cold start; the owner then raised it to 150, so a cold start gets every genre in one refresh.
 - **Arsenal's house number:** berlin.de has Gerichtstr. 53, while 35 is commonly given. The answer could move it across the 146 m ring margin.
 
 ## 10. Fixture inventory (main files)

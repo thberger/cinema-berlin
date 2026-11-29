@@ -1,18 +1,32 @@
 package berlin.cinema.config
 
+import kotlinx.datetime.LocalTime
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.minutes
+
 /**
  * Typed application configuration, read once at startup from environment variables.
  *
- * Later phases add their settings here (source contact, refresh schedule, WorkOS).
+ * Later phases add their settings here (WorkOS).
  * Secrets and domains only ever come from the environment, never from files in the repo.
  */
 data class AppConfig(
     val port: Int,
     /** Public URL of this service, without a trailing slash, e.g. `https://cinema.up.railway.app`. */
     val publicBaseUrl: String,
+    /** How site operators can reach whoever runs the service (e-mail or URL); goes into the User-Agent. */
+    val sourceContact: String? = null,
+    /** Berlin wall-clock time of the daily refresh (docs/sources.md §9.1). */
+    val refreshAt: LocalTime = DEFAULT_REFRESH_AT,
+    /** On-demand refreshes within this time after the last one are ignored. */
+    val refreshCooldown: Duration = DEFAULT_REFRESH_COOLDOWN,
+    /** Fetch at startup, because the cache is in memory. Turn it off while developing, to spare the sources. */
+    val refreshOnStartup: Boolean = true,
 ) {
     companion object {
         const val DEFAULT_PORT = 8080
+        val DEFAULT_REFRESH_AT = LocalTime(14, 0)
+        val DEFAULT_REFRESH_COOLDOWN = 15.minutes
 
         /**
          * Builds the configuration from [env].
@@ -36,7 +50,28 @@ data class AppConfig(
                 "PUBLIC_BASE_URL must start with http:// or https://, but was '$publicBaseUrl'"
             }
 
-            return AppConfig(port = port, publicBaseUrl = publicBaseUrl)
+            val refreshAt = env.nonBlank("REFRESH_AT")?.let { raw ->
+                requireNotNull(LocalTime.Formats.ISO.parseOrNull(raw)) { "REFRESH_AT must be a time like 14:00, but was '$raw'" }
+            } ?: DEFAULT_REFRESH_AT
+
+            val cooldown = env.nonBlank("REFRESH_COOLDOWN_MINUTES")?.let { raw ->
+                requireNotNull(raw.toIntOrNull()?.takeIf { it >= 0 }) {
+                    "REFRESH_COOLDOWN_MINUTES must be a whole number of minutes, but was '$raw'"
+                }.minutes
+            } ?: DEFAULT_REFRESH_COOLDOWN
+
+            val refreshOnStartup = env.nonBlank("REFRESH_ON_STARTUP")?.let { raw ->
+                requireNotNull(raw.lowercase().toBooleanStrictOrNull()) { "REFRESH_ON_STARTUP must be true or false, but was '$raw'" }
+            } ?: true
+
+            return AppConfig(
+                port = port,
+                publicBaseUrl = publicBaseUrl,
+                sourceContact = env.nonBlank("SOURCE_CONTACT"),
+                refreshAt = refreshAt,
+                refreshCooldown = cooldown,
+                refreshOnStartup = refreshOnStartup,
+            )
         }
 
         /**

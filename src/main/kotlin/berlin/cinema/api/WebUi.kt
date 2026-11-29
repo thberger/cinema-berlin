@@ -2,7 +2,9 @@ package berlin.cinema.api
 
 import io.ktor.http.CacheControl
 import io.ktor.http.ContentType
+import io.ktor.http.HttpHeaders
 import io.ktor.server.application.Application
+import io.ktor.server.application.ApplicationCall
 import io.ktor.server.application.install
 import io.ktor.server.http.content.staticResources
 import io.ktor.server.plugins.compression.Compression
@@ -11,6 +13,7 @@ import io.ktor.server.plugins.compression.gzip
 import io.ktor.server.plugins.compression.matchContentType
 import io.ktor.server.plugins.compression.minimumSize
 import io.ktor.server.response.header
+import io.ktor.server.response.respondText
 import io.ktor.server.routing.Route
 
 /**
@@ -20,7 +23,7 @@ import io.ktor.server.routing.Route
  * Policy costs nothing and makes that a rule the browser enforces: only our own scripts, styles and
  * images, data only from our own API, no inline code, no framing.
  */
-private val webUiHeaders = mapOf(
+internal val webUiHeaders = mapOf(
     "Content-Security-Policy" to listOf(
         "default-src 'none'",
         "script-src 'self'",
@@ -47,6 +50,14 @@ fun Route.webUi() {
         cacheControl { listOf(CacheControl.NoCache(null)) }
         modify { _, call -> webUiHeaders.forEach { (name, value) -> call.response.header(name, value) } }
     }
+}
+
+/** The page at `/` with its headers, for when a route serves it instead of [webUi] (the web login). */
+suspend fun ApplicationCall.respondIndexPage() {
+    val page = requireNotNull(object {}.javaClass.getResource("/web/index.html")) { "web/index.html not found" }.readText()
+    webUiHeaders.forEach { (name, value) -> response.header(name, value) }
+    response.header(HttpHeaders.CacheControl, "no-cache")
+    respondText(page, ContentType.Text.Html)
 }
 
 /**

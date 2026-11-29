@@ -182,7 +182,10 @@ async function load() {
     if (inFlight === controller) results.setAttribute("aria-busy", "false");
   }
 
-  if (response.status === 503) {
+  if (response.status === 401) {
+    // The service has a password (WEB_PASSWORD) and the login has expired: log in again, then come back here.
+    location.href = `/login?next=${encodeURIComponent(location.pathname + location.search)}`;
+  } else if (response.status === 503) {
     // No data yet: the first refresh after a start is still running.
     showProblem("Noch keine Daten: Der erste Abruf nach dem Start läuft noch, das dauert ein paar Minuten.",
       Number(response.headers.get("Retry-After")) || 30);

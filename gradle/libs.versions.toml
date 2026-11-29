@@ -27,6 +27,7 @@ ktor-server-call-id = { module = "io.ktor:ktor-server-call-id" }
 ktor-server-compression = { module = "io.ktor:ktor-server-compression" }
 ktor-server-auth = { module = "io.ktor:ktor-server-auth" }
 ktor-server-auth-jwt = { module = "io.ktor:ktor-server-auth-jwt" }
+ktor-server-sessions = { module = "io.ktor:ktor-server-sessions" }
 ktor-server-test-host = { module = "io.ktor:ktor-server-test-host" }
 ktor-client-mock = { module = "io.ktor:ktor-client-mock" }
 ktor-client-core = { module = "io.ktor:ktor-client-core" }

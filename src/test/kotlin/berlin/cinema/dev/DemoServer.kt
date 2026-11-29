@@ -34,7 +34,10 @@ import kotlin.time.Instant
  */
 fun main() {
     // MCP without auth: the demo only listens on 127.0.0.1.
-    val config = AppConfig.fromEnv(mapOf("PORT" to (System.getenv("PORT") ?: "8080"), "MCP_AUTH" to "none"))
+    // WEB_PASSWORD passes through, to try the login: WEB_PASSWORD=… ./gradlew runDemo
+    val env = mapOf("PORT" to (System.getenv("PORT") ?: "8080"), "MCP_AUTH" to "none") +
+        listOfNotNull(System.getenv("WEB_PASSWORD")?.let { "WEB_PASSWORD" to it })
+    val config = AppConfig.fromEnv(env)
     val catalog = CinemaCatalogLoader.loadDefault()
     embeddedServer(Netty, port = config.port, host = "127.0.0.1") {
         module(config, catalog, demoSources(catalog))

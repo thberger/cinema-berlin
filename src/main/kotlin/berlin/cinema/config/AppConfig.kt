@@ -23,7 +23,16 @@ data class AppConfig(
     val refreshOnStartup: Boolean = true,
     /** How `/mcp` is protected; see [McpAuthConfig]. */
     val mcpAuth: McpAuthConfig = McpAuthConfig.NotConfigured,
+    /**
+     * The password for the web page and the REST API. `null`: both are open, as before. A secret:
+     * it lives only in the environment (Railway variables), never in the repo, and is never logged.
+     */
+    val webPassword: String? = null,
 ) {
+    /** `toString` of a data class would print the password; this one hides it. */
+    override fun toString(): String =
+        "AppConfig(port=$port, publicBaseUrl=$publicBaseUrl, mcpAuth=$mcpAuth, webPassword=${if (webPassword == null) "none" else "***"})"
+
     /**
      * The MCP server's URL: the OAuth resource identifier, the `aud` of its tokens, the Resource
      * Indicator in WorkOS and the URL entered in Claude. All four must be exactly this string.
@@ -32,6 +41,7 @@ data class AppConfig(
 
     companion object {
         const val DEFAULT_PORT = 8080
+        const val MIN_PASSWORD_LENGTH = 12
         val DEFAULT_REFRESH_AT = LocalTime(14, 0)
         val DEFAULT_REFRESH_COOLDOWN = 15.minutes
 
@@ -79,6 +89,11 @@ data class AppConfig(
                 refreshCooldown = cooldown,
                 refreshOnStartup = refreshOnStartup,
                 mcpAuth = mcpAuthFrom(env),
+                webPassword = env.nonBlank("WEB_PASSWORD")?.also {
+                    require(it.length >= MIN_PASSWORD_LENGTH) {
+                        "WEB_PASSWORD must have at least $MIN_PASSWORD_LENGTH characters, because the page is on the public internet"
+                    }
+                },
             )
         }
 

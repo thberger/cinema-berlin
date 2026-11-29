@@ -3,7 +3,7 @@
 A Kotlin + Ktor service that collects today's showtimes from Berlin cinemas and serves them as a REST API, a small web UI and a remote MCP server for Claude.
 The full brief is in [`kino-berlin-startprompt-en.md`](kino-berlin-startprompt-en.md), and the source research is in [`docs/sources.md`](docs/sources.md).
 
-**Status:** all ten phases of the brief are built. The service fetches all five sources at startup and every day at 14:00 Berlin time, keeps the merged program for today and tomorrow in memory, and serves it as a JSON API under `/api`, as a web page at `/` and as a remote MCP server at `/mcp`, protected with OAuth 2.1 via WorkOS AuthKit. It deploys to Railway from the `Dockerfile`. Open: a login for the page and the REST API (both open and read-only for now, see [Authentication](#authentication-oauth-21-with-workos-authkit)).
+**Status:** all ten phases of the brief are built. The service fetches all five sources at startup and every day at 14:00 Berlin time, keeps the merged program for today and tomorrow in memory, and serves it as a JSON API under `/api`, as a web page at `/` and as a remote MCP server at `/mcp`, protected with OAuth 2.1 via WorkOS AuthKit. It deploys to Railway from the `Dockerfile`. The page and the REST API are open unless `WEB_PASSWORD` is set; then they need a simple password login.
 
 ## Architecture
 
@@ -55,7 +55,7 @@ For work on the UI or the MCP tools, run the app with made-up showtimes instead 
 ./gradlew runDemo
 ```
 
-The demo data covers every state the page shows: horror that is filtered out, films with an unclear genre, a berlin.de fallback, a cinema without current data, and the "no data yet" state in the first 3 seconds after a start. It lives in the test sources (`src/test/kotlin/berlin/cinema/dev/DemoServer.kt`) and never ships.
+With `WEB_PASSWORD=…` in front, the demo has the login too. The demo data covers every state the page shows: horror that is filtered out, films with an unclear genre, a berlin.de fallback, a cinema without current data, and the "no data yet" state in the first 3 seconds after a start. It lives in the test sources (`src/test/kotlin/berlin/cinema/dev/DemoServer.kt`) and never ships.
 
 ## Configuration (environment variables)
 
@@ -69,11 +69,12 @@ The demo data covers every state the page shows: horror that is filtered out, fi
 | `REFRESH_COOLDOWN_MINUTES` | `15` | On-demand refreshes within this time after the last one are ignored |
 | `REFRESH_ON_STARTUP` | `true` | Fetch right after startup (the cache is in memory). Set it to `false` while developing, to spare the sources on every restart |
 
+| `WEB_PASSWORD` | none | **Secret.** When set (at least 12 characters), the page and the REST API need this password: `/login` sets a signed session cookie for 30 days, `/logout` removes it. `/health` and `/mcp` are not affected. Changing it logs everyone out. Without it, page and API are open |
 | `MCP_AUTH` | `workos` | `workos`: `/mcp` needs a WorkOS AuthKit token (see below). `none`: `/mcp` is open, for local development only |
 | `WORKOS_AUTHKIT_DOMAIN` | none | The AuthKit domain from the WorkOS dashboard, e.g. `youthful-ginger-43.authkit.app`. Without it (and without `MCP_AUTH=none`), `/mcp` is switched off and answers `503`, never open by accident |
 | `ALLOWED_USERS` | none | Required with `WORKOS_AUTHKIT_DOMAIN`. Who may use `/mcp`: WorkOS user IDs (`user_…`) and e-mail addresses, comma-separated, or `*` for everyone who can sign in. The service doesn't start without it, because anyone who can create an AuthKit account gets a valid token |
 
-None of these are secrets. The service needs no WorkOS API key: it only checks tokens against AuthKit's public keys.
+Apart from `WEB_PASSWORD`, none of these are secrets. The service needs no WorkOS API key: it only checks tokens against AuthKit's public keys.
 
 ## Deploy to Railway
 
@@ -91,6 +92,7 @@ The public domain comes first, because `PUBLIC_BASE_URL`, the WorkOS Resource In
    - `SOURCE_CONTACT` = how the cinema sites can reach you (e-mail or URL)
    - `WORKOS_AUTHKIT_DOMAIN` = your AuthKit domain
    - `ALLOWED_USERS` = your e-mail (with the WorkOS JWT template) or your `user_…` ID. If you don't know the ID yet, put in a placeholder such as `user_unknown`, sign in once from Claude, and copy the ID from the log line `/mcp refused for user_…`.
+   - `WEB_PASSWORD` = a long password for the page and the REST API. Set this first if the service is online before the rest is done: the showtimes come from the cinemas' sites for personal use only, so they shouldn't be public.
    - `PORT` comes from Railway; `LOG_FORMAT` is already `json` in the image.
 5. **WorkOS:** add the Resource Indicator `https://<domain>/mcp` and turn on CIMD ([WorkOS setup](#workos-setup-dashboard)).
 6. **Claude:** add the connector `https://<domain>/mcp` ([Add to Claude](#add-to-claude)).
@@ -168,7 +170,11 @@ curl -s http://localhost:8080/mcp -H "Content-Type: application/json" -H "Accept
 - **claude.ai, Desktop and mobile:** *Settings → Connectors → Add custom connector*, name it, URL `<PUBLIC_BASE_URL>/mcp`. Claude finds AuthKit through the `401`, opens its sign-in page, and connects. Its callback is `https://claude.ai/api/mcp/auth_callback`; with CIMD nothing needs registering in WorkOS.
 - **Claude Code:** `claude mcp add --transport http kino-berlin <PUBLIC_BASE_URL>/mcp`, then sign in from `/mcp` in Claude Code.
 
-The REST API and the web page stay open and read-only. If they should be protected later, the simplest way that works with the page is an AuthKit login with an encrypted session cookie: `/login` redirects to AuthKit, `/auth/callback` exchanges the code using a WorkOS API key, checks `ALLOWED_USERS` and sets the cookie, and `/api` and `/` require it. That needs `WORKOS_CLIENT_ID`, `WORKOS_API_KEY` and two session keys, and stays separate from the MCP token flow.
+### The page and the REST API
+
+They are protected separately from `/mcp`, by `WEB_PASSWORD` (see the configuration table): one shared password, a login form at `/login`, and a signed, HttpOnly session cookie (SameSite=Lax, Secure on https) whose key is derived from the password. A wrong password costs a second. The page itself and `/api/*` need the cookie; the static files (stylesheet, script, icon) stay public, because the login page uses them and they hold no data.
+
+A personal login instead of a shared password would be an AuthKit login: `/login` redirects to AuthKit, `/auth/callback` exchanges the code with a WorkOS API key, checks `ALLOWED_USERS` and sets the cookie. That needs `WORKOS_CLIENT_ID`, `WORKOS_API_KEY` and session keys, and can replace the password later without touching the page.
 
 ## REST API
 
@@ -250,4 +256,4 @@ Cinema master data lives in [`src/main/resources/cinemas.yaml`](src/main/resourc
 | `sources` | `SourceAdapter` contract, the polite HTTP client (rate limit, retries, robots rules), plus one package per source: `yorck`, `cinestar`, `uci`, `cinemaxx`, `berlinde` | 2–3 |
 | `service` | `mergeSources` (chain first, berlin.de fallback), `Refresher` (fetch plan), `RefreshService` (snapshot, cooldown), daily schedule, `ShowtimeSearch` (query, time window, area, film search, genre filter) | 2–4 |
 | `mcp` | MCP endpoint (stateless Streamable HTTP, DNS-rebinding protection) and the four tools with their text answers | 7 |
-| `auth` | `/mcp` as an OAuth resource server: token check against AuthKit's JWKS, `401` challenge, resource metadata, allowlist | 8 |
+| `auth` | `/mcp` as an OAuth resource server (token check against AuthKit's JWKS, `401` challenge, resource metadata, allowlist); the optional password login for the page and the REST API | 8 |

@@ -162,6 +162,35 @@ a {
   }
 }
 
+/* --- Login (only when WEB_PASSWORD is set) --- */
+
+.login {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.login button {
+  min-height: 44px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--accent);
+  color: #fff;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.filters input[type="password"] {
+  width: 100%;
+  min-height: 44px;
+  padding: .45rem .5rem;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--fg);
+  font: inherit;
+  font-size: 1rem;
+}
+
 /* --- Status line and messages --- */
 
 .status {

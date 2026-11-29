@@ -31,6 +31,8 @@ dependencies {
     implementation(libs.ktor.server.compression)
     implementation(libs.ktor.server.auth)
     implementation(libs.ktor.server.auth.jwt)
+    // Signed session cookie for the optional web login (WEB_PASSWORD)
+    implementation(libs.ktor.server.sessions)
     implementation(libs.ktor.serialization.kotlinx.json)
 
     // HTTP client for the source adapters

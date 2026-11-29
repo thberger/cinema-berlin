@@ -5,6 +5,7 @@ import berlin.cinema.api.healthRoutes
 import berlin.cinema.api.installCompression
 import berlin.cinema.api.webUi
 import berlin.cinema.auth.installMcp
+import berlin.cinema.auth.webLogin
 import berlin.cinema.auth.workOsJwks
 import berlin.cinema.config.AppConfig
 import berlin.cinema.config.CinemaCatalogLoader
@@ -120,11 +121,16 @@ fun Application.module(
 
     routing {
         healthRoutes()
-        apiRoutes(refresh, search, catalog, clock, config.refreshAt)
+        webLogin(config.webPassword, secureCookie = config.publicBaseUrl.startsWith("https://"), clock) {
+            apiRoutes(refresh, search, catalog, clock, config.refreshAt)
+        }
         webUi()
     }
     installMcp(config, jwks) { mcpEndpoint(tools, catalog, config.publicBaseUrl) }
 
+    if (config.webPassword == null && config.publicBaseUrl.startsWith("https://")) {
+        log.warn("The web page and the REST API are open to everyone; set WEB_PASSWORD to require a password")
+    }
     log.info("Cinema Berlin started, public base URL {}, daily refresh at {} Berlin time", config.publicBaseUrl, config.refreshAt)
     return refresh
 }

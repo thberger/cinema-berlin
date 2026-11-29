@@ -7,6 +7,7 @@ import berlin.cinema.domain.kind
 import berlin.cinema.service.Area
 import berlin.cinema.service.CoverageGap
 import berlin.cinema.service.FoundShowtime
+import berlin.cinema.service.GenreReason
 import berlin.cinema.service.SearchResult
 import berlin.cinema.service.ShowtimeQuery
 import berlin.cinema.service.Snapshot
@@ -77,7 +78,7 @@ data class ShowtimeDto(
     /** All genres any source gives for this film. */
     val genres: List<String>,
     /** Why the genre filter isn't sure about this film; empty if it is. */
-    val genreDoubts: List<String>,
+    val genreDoubts: List<ReasonDto>,
     val source: String,
     /** True if this comes from berlin.de because the cinema's own chain site had no current data. */
     val fallback: Boolean,
@@ -91,10 +92,24 @@ data class ShowtimeDto(
 data class CinemaRefDto(val id: String, val name: String, val district: String, val ortsteil: String, val insideRing: Boolean)
 
 @Serializable
-data class ExcludedTitleDto(val title: String, val reason: String, val showings: Int)
+data class ExcludedTitleDto(val title: String, val reason: ReasonDto, val showings: Int)
 
 @Serializable
-data class UnclearTitleDto(val title: String, val reasons: List<String>, val showings: Int)
+data class UnclearTitleDto(val title: String, val reasons: List<ReasonDto>, val showings: Int)
+
+/**
+ * Why the genre filter excluded or doubts a film. Clients phrase it by [code]; [message] is the
+ * same in English. Codes: `source_genre` (with [term], [genre], [sources]), `always_excluded`
+ * ([term]), `no_genre`, `title_mentions` ([term]), `only_berlin_de_genre` ([genre]).
+ */
+@Serializable
+data class ReasonDto(
+    val code: String,
+    val message: String,
+    val term: String? = null,
+    val genre: String? = null,
+    val sources: List<String> = emptyList(),
+)
 
 @Serializable
 data class GapDto(val cinema: CinemaRefDto, val date: String, val problems: List<ProblemDto>)
@@ -191,8 +206,8 @@ internal fun SearchResult.toResponse(query: ShowtimeQuery, snapshot: Snapshot, r
     dataAsOf = dataAsOf.toString(),
     refreshing = refreshing,
     showtimes = showtimes.map { it.toDto() },
-    excludedTitles = excludedTitles.map { ExcludedTitleDto(it.title, it.reason, it.showings) },
-    unclearTitles = unclearTitles.map { UnclearTitleDto(it.title, it.reasons, it.showings) },
+    excludedTitles = excludedTitles.map { ExcludedTitleDto(it.title, it.reason.toDto(), it.showings) },
+    unclearTitles = unclearTitles.map { UnclearTitleDto(it.title, it.reasons.map { reason -> reason.toDto() }, it.showings) },
     gaps = gaps.map { it.toDto() },
     missingDates = missingDates.map { it.toString() },
     sources = snapshot.sourcesInOrder().map { SourceSummaryDto(it.source.apiName, it.source.displayName, it.state.apiName, it.lastSuccessAt?.toString()) },
@@ -206,12 +221,21 @@ private fun FoundShowtime.toDto() = ShowtimeDto(
     versionLabel = showtime.version.label,
     is3D = showtime.is3D,
     genres = genres.toList(),
-    genreDoubts = genreDoubts,
+    genreDoubts = genreDoubts.map { it.toDto() },
     source = showtime.source.apiName,
     fallback = isFallback,
     bookingUrl = showtime.bookingUrl,
     rawVersion = showtime.rawVersion,
 )
+
+/** Exhaustive over the sealed [GenreReason]: a new kind of reason won't compile until it has a code here. */
+private fun GenreReason.toDto(): ReasonDto = when (this) {
+    is GenreReason.SourceGenre -> ReasonDto("source_genre", message, term = term, genre = genre, sources = sources.map { it.apiName })
+    is GenreReason.AlwaysExcluded -> ReasonDto("always_excluded", message, term = term)
+    GenreReason.NoGenreKnown -> ReasonDto("no_genre", message)
+    is GenreReason.TitleMentions -> ReasonDto("title_mentions", message, term = term)
+    is GenreReason.OnlyBerlinDeGenre -> ReasonDto("only_berlin_de_genre", message, genre = genre)
+}
 
 private fun CoverageGap.toDto() = GapDto(
     cinema = cinema.toRef(),

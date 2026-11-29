@@ -91,7 +91,11 @@ class ApiRoutesTest {
             QueryDto("2026-11-28", "2026-11-28T19:15", "2026-11-28T22:30", 15, "inside_ring", null, emptyList(), listOf("horror")),
             body.query,
         )
-        assertEquals(listOf(ExcludedTitleDto("Bring Her Back", "genre 'Horror' (www.yorck.de)", 1)), body.excludedTitles)
+        assertEquals(
+            listOf(ExcludedTitleDto("Bring Her Back", ReasonDto("source_genre", "genre 'Horror' (www.yorck.de)", "horror", "Horror", listOf("yorck")), 1)),
+            body.excludedTitles,
+        )
+        assertEquals(listOf("no_genre"), body.unclearTitles.single().reasons.map { it.code })
         assertEquals(listOf("Sneak Preview"), body.unclearTitles.map { it.title })
         assertEquals(listOf("yorck", "cinestar", "uci", "cinemaxx", "berlin_de"), body.sources.map { it.id })
         assertTrue(body.sources.all { it.state == "current" })

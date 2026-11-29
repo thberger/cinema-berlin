@@ -4,7 +4,19 @@
     {
       "name": "cinema-berlin",
       "runtimeExecutable": "./gradlew",
-      "runtimeArgs": ["run", "--console=plain"],
+      "runtimeArgs": [
+        "run",
+        "--console=plain"
+      ],
+      "port": 8080
+    },
+    {
+      "name": "cinema-berlin-demo",
+      "runtimeExecutable": "./gradlew",
+      "runtimeArgs": [
+        "runDemo",
+        "--console=plain"
+      ],
       "port": 8080
     }
   ]

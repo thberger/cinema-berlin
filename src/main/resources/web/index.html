@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Kino Berlin</title>
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="app.css">
+  <!-- A module script runs after the page is parsed, so it can find every element below. -->
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <header class="top">
+    <h1><a href="./">Kino Berlin</a></h1>
+    <p id="window" class="window">&nbsp;</p>
+  </header>
+
+  <form id="filters" class="filters" role="search">
+    <label>Tag
+      <select name="date">
+        <option value="">Heute</option>
+        <option value="tomorrow">Morgen</option>
+      </select>
+    </label>
+    <label>Vorlauf
+      <select name="lead">
+        <option value="0">sofort</option>
+        <option value="15" selected>15 Min.</option>
+        <option value="30">30 Min.</option>
+        <option value="60">1 Std.</option>
+      </select>
+    </label>
+    <label>Bis
+      <select name="until">
+        <option value="">2 Std.</option>
+        <option value="21:00">21:00 Uhr</option>
+        <option value="22:00">22:00 Uhr</option>
+        <option value="22:30">22:30 Uhr</option>
+        <option value="23:00">23:00 Uhr</option>
+        <option value="00:00">Mitternacht</option>
+        <option value="02:00">2 Uhr nachts</option>
+      </select>
+    </label>
+    <label>Gebiet
+      <select name="area">
+        <option value="">Ganz Berlin</option>
+        <option value="inside_ring">Im S-Bahn-Ring</option>
+      </select>
+    </label>
+    <label>Fassung
+      <select name="versions">
+        <option value="">Alle</option>
+        <option value="OmU,OmeU,OV">Original (OmU, OmeU, OV)</option>
+        <option value="OmU">Nur OmU</option>
+        <option value="DF">Deutsch</option>
+      </select>
+    </label>
+    <label class="toggle">
+      <input type="checkbox" name="noHorror" checked>
+      <span>Ohne Horror</span>
+    </label>
+    <label class="search">Film
+      <input type="search" name="film" placeholder="Titel, Tippfehler erlaubt" autocomplete="off" enterkeyhint="search" maxlength="100">
+    </label>
+  </form>
+
+  <p id="status" class="status" role="status">Lade Vorstellungen …</p>
+  <main id="results" class="results" aria-busy="true"></main>
+
+  <footer id="notes" class="notes"></footer>
+</body>
+</html>

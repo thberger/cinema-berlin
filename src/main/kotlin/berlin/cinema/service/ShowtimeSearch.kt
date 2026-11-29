@@ -18,14 +18,14 @@ data class FoundShowtime(
     /** The cinema's chain source had no current data, so this comes from berlin.de. */
     val isFallback: Boolean,
     /** Why the genre filter isn't sure about this film; empty if it is. */
-    val genreDoubts: List<String>,
+    val genreDoubts: List<GenreReason>,
 )
 
 /** A film left out by the genre filter, with how many showings in the window it would have had. */
-data class ExcludedTitle(val title: String, val reason: String, val showings: Int)
+data class ExcludedTitle(val title: String, val reason: GenreReason, val showings: Int)
 
 /** A film that is in the result although it might belong to an excluded genre. */
-data class UnclearTitle(val title: String, val reasons: List<String>, val showings: Int)
+data class UnclearTitle(val title: String, val reasons: List<GenreReason>, val showings: Int)
 
 /** A cinema in the searched area without current data on a day the window touches. */
 data class CoverageGap(val cinema: Cinema, val date: LocalDate, val problems: List<SourceProblem>)

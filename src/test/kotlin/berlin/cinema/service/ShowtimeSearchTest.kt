@@ -49,9 +49,9 @@ class ShowtimeSearchTest {
             listOf("19:30 Wicked: Teil 2 @ kant-kino", "20:00 Sentimental Value @ fsk", "20:45 Sneak Preview @ yorck"),
             result.rows(),
         )
-        assertEquals(listOf(ExcludedTitle("Bring Her Back", "genre 'Horror' (www.yorck.de)", showings = 2)), result.excludedTitles)
-        assertEquals(listOf(UnclearTitle("Sneak Preview", listOf("no source gives a genre"), showings = 1)), result.unclearTitles)
-        assertEquals(listOf("no source gives a genre"), result.showtimes.last().genreDoubts)
+        assertEquals(listOf(ExcludedTitle("Bring Her Back", GenreReason.SourceGenre("horror", "Horror", setOf(SourceId.YORCK)), showings = 2)), result.excludedTitles)
+        assertEquals(listOf(UnclearTitle("Sneak Preview", listOf(GenreReason.NoGenreKnown), showings = 1)), result.unclearTitles)
+        assertEquals(listOf(GenreReason.NoGenreKnown), result.showtimes.last().genreDoubts)
         assertEquals(emptyList(), result.gaps)
         assertEquals(emptyList(), result.missingDates)
     }

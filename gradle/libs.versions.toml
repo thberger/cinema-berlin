@@ -21,6 +21,7 @@ ktor-server-netty = { module = "io.ktor:ktor-server-netty" }
 ktor-server-content-negotiation = { module = "io.ktor:ktor-server-content-negotiation" }
 ktor-server-call-logging = { module = "io.ktor:ktor-server-call-logging" }
 ktor-server-call-id = { module = "io.ktor:ktor-server-call-id" }
+ktor-server-compression = { module = "io.ktor:ktor-server-compression" }
 ktor-server-auth = { module = "io.ktor:ktor-server-auth" }
 ktor-server-auth-jwt = { module = "io.ktor:ktor-server-auth-jwt" }
 ktor-server-test-host = { module = "io.ktor:ktor-server-test-host" }

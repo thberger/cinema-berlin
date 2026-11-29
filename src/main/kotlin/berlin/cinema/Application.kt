@@ -2,6 +2,8 @@ package berlin.cinema
 
 import berlin.cinema.api.apiRoutes
 import berlin.cinema.api.healthRoutes
+import berlin.cinema.api.installCompression
+import berlin.cinema.api.webUi
 import berlin.cinema.config.AppConfig
 import berlin.cinema.config.CinemaCatalogLoader
 import berlin.cinema.config.GenreRulesLoader
@@ -92,6 +94,7 @@ fun Application.module(
         // No ANSI colour codes: they would end up as garbage inside JSON log lines.
         disableDefaultColors()
     }
+    installCompression()
 
     // A child of the application's coroutine scope, so stopping the server cancels every refresh.
     // SupervisorJob: one failed coroutine doesn't cancel its siblings. Dispatchers.Default, because
@@ -109,6 +112,7 @@ fun Application.module(
     routing {
         healthRoutes()
         apiRoutes(refresh, search, catalog, clock, config.refreshAt)
+        webUi()
     }
 
     log.info("Cinema Berlin started, public base URL {}, daily refresh at {} Berlin time", config.publicBaseUrl, config.refreshAt)

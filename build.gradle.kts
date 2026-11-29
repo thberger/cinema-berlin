@@ -26,6 +26,8 @@ dependencies {
     implementation(libs.ktor.server.content.negotiation)
     implementation(libs.ktor.server.call.logging)
     implementation(libs.ktor.server.call.id)
+    // gzip for JSON, HTML, CSS and JS: a whole day of showtimes is ~190 KB uncompressed
+    implementation(libs.ktor.server.compression)
     implementation(libs.ktor.server.auth)
     implementation(libs.ktor.server.auth.jwt)
     implementation(libs.ktor.serialization.kotlinx.json)
@@ -62,4 +64,13 @@ dependencies {
 
 tasks.test {
     useJUnitPlatform()
+}
+
+// The app with made-up showtimes (src/test/kotlin/berlin/cinema/dev/DemoServer.kt), for UI and MCP work
+// without touching the cinema sites. It runs from the test classpath, so it never ships.
+tasks.register<JavaExec>("runDemo") {
+    group = "application"
+    description = "Runs the app on http://localhost:8080 with demo data instead of the cinema sites."
+    classpath = sourceSets["test"].runtimeClasspath
+    mainClass = "berlin.cinema.dev.DemoServerKt"
 }

@@ -1,6 +1,11 @@
 package berlin.cinema.service
 
 import berlin.cinema.domain.SourceId
+import berlin.cinema.service.GenreReason.AlwaysExcluded
+import berlin.cinema.service.GenreReason.NoGenreKnown
+import berlin.cinema.service.GenreReason.OnlyBerlinDeGenre
+import berlin.cinema.service.GenreReason.SourceGenre
+import berlin.cinema.service.GenreReason.TitleMentions
 import berlin.cinema.service.GenreVerdict.Exclude
 import berlin.cinema.service.GenreVerdict.Keep
 import berlin.cinema.service.GenreVerdict.Unclear
@@ -43,35 +48,32 @@ class GenreFilterTest {
 
     @Test
     fun `secondary genres count, as part of the genre name`() {
-        assertEquals(Exclude("genre 'Horror' (www.yorck.de)"), filter("horror").verdictFor("Die Tribute von Panem"))
-        assertEquals(Exclude("genre 'Horrorfilm' (www.uci-kinowelt.de)"), filter("horror").verdictFor("Weapons"))
+        assertEquals(Exclude(SourceGenre("horror", "Horror", setOf(SourceId.YORCK))), filter("horror").verdictFor("Die Tribute von Panem"))
+        assertEquals(Exclude(SourceGenre("horror", "Horrorfilm", setOf(SourceId.UCI))), filter("horror").verdictFor("Weapons"))
     }
 
     @Test
     fun `a berlin de film gets the genres a chain lists for the same title`() {
         // berlin.de alone says "Thriller"; UCI lists the same film as horror.
-        assertEquals(Exclude("genre 'Horrorfilm' (www.uci-kinowelt.de)"), filter("horror").verdictFor("Weapons!"))
+        assertEquals(Exclude(SourceGenre("horror", "Horrorfilm", setOf(SourceId.UCI))), filter("horror").verdictFor("Weapons!"))
     }
 
     @Test
     fun `the override lists win over the sources`() {
         assertEquals(Keep, filter("horror").verdictFor("Shaun of the Dead"))
-        assertEquals(Exclude("always excluded as 'horror' (genre-rules.yaml)"), filter("horror").verdictFor("Die Nacht der lebenden Toten"))
+        assertEquals(Exclude(AlwaysExcluded("horror")), filter("horror").verdictFor("Die Nacht der lebenden Toten"))
     }
 
     @Test
     fun `synonyms count like the term`() {
-        assertEquals(Exclude("genre 'Gruselfilm' (www.berlin.de)"), filter("horror").verdictFor("Das Haus am Moor"))
+        assertEquals(Exclude(SourceGenre("horror", "Gruselfilm", setOf(SourceId.BERLIN_DE))), filter("horror").verdictFor("Das Haus am Moor"))
     }
 
     @Test
     fun `doubtful films stay in, with the reason`() {
-        assertEquals(Unclear(listOf("no source gives a genre")), filter("horror").verdictFor("Sneak Preview"))
-        assertEquals(
-            Unclear(listOf("title mentions 'horror', but no source lists it as a genre")),
-            filter("horror").verdictFor("The Rocky Horror Picture Show"),
-        )
-        assertEquals(Unclear(listOf("only berlin.de's single genre is known: 'Thriller'")), filter("horror").verdictFor("Bugonia"))
+        assertEquals(Unclear(listOf(NoGenreKnown)), filter("horror").verdictFor("Sneak Preview"))
+        assertEquals(Unclear(listOf(TitleMentions("horror"))), filter("horror").verdictFor("The Rocky Horror Picture Show"))
+        assertEquals(Unclear(listOf(OnlyBerlinDeGenre("Thriller"))), filter("horror").verdictFor("Bugonia"))
     }
 
     @Test
@@ -89,15 +91,21 @@ class GenreFilterTest {
     fun `any excluded term excludes, and the same doubt is reported once`() {
         val filter = filter("horror", "kinderfilm")
 
-        assertEquals(Exclude("genre 'Kinderfilm' (www.berlin.de)"), filter.verdictFor("Zoomania 2"))
-        assertEquals(Unclear(listOf("no source gives a genre")), filter.verdictFor("Sneak Preview"))
+        assertEquals(Exclude(SourceGenre("kinderfilm", "Kinderfilm", setOf(SourceId.BERLIN_DE))), filter.verdictFor("Zoomania 2"))
+        assertEquals(Unclear(listOf(NoGenreKnown)), filter.verdictFor("Sneak Preview"))
     }
 
     @Test
     fun `terms without rules match plainly, and rules for another term don't apply`() {
         assertEquals(Keep, filter("kinderfilm").verdictFor("Bugonia"))
         assertEquals(Keep, filter("horror", rules = GenreRules.NONE).verdictFor("Bugonia"))
-        assertEquals(Exclude("genre 'Horror' (www.yorck.de)"), filter("HORROR", rules = GenreRules.NONE).verdictFor("Shaun of the Dead"))
+        assertEquals(Exclude(SourceGenre("horror", "Horror", setOf(SourceId.YORCK))), filter("HORROR", rules = GenreRules.NONE).verdictFor("Shaun of the Dead"))
+    }
+
+    @Test
+    fun `every reason also reads as an English sentence`() {
+        assertEquals("genre 'Horrorfilm' (www.uci-kinowelt.de)", SourceGenre("horror", "Horrorfilm", setOf(SourceId.UCI)).message)
+        assertEquals("only berlin.de's single genre is known: 'Thriller'", OnlyBerlinDeGenre("Thriller").message)
     }
 
     @Test

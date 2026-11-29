@@ -70,16 +70,49 @@ class TitleGenres private constructor(private val byTitle: Map<String, Map<Strin
     }
 }
 
+/**
+ * Why the genre filter excluded a film or doubts it. Structured rather than a sentence, so each
+ * client can phrase it its own way (the web UI in German), while [message] serves logs and MCP.
+ */
+sealed interface GenreReason {
+    val message: String
+
+    /** A source lists [genre], which contains the excluded [term] or one of its synonyms. Excludes. */
+    data class SourceGenre(val term: String, val genre: String, val sources: Set<SourceId>) : GenreReason {
+        override val message get() = "genre '$genre' (${sources.joinToString { it.host }})"
+    }
+
+    /** genre-rules.yaml lists the title under `always` for [term]. Excludes. */
+    data class AlwaysExcluded(val term: String) : GenreReason {
+        override val message get() = "always excluded as '$term' (genre-rules.yaml)"
+    }
+
+    /** No source gives any genre for the film. A doubt. */
+    data object NoGenreKnown : GenreReason {
+        override val message = "no source gives a genre"
+    }
+
+    /** The title contains [term], but no source lists it as a genre. A doubt. */
+    data class TitleMentions(val term: String) : GenreReason {
+        override val message get() = "title mentions '$term', but no source lists it as a genre"
+    }
+
+    /** berlin.de is the only source, and its single [genre] is one that often hides the term. A doubt. */
+    data class OnlyBerlinDeGenre(val genre: String) : GenreReason {
+        override val message get() = "only berlin.de's single genre is known: '$genre'"
+    }
+}
+
 /** What the genre filter decided for one film title. */
 sealed interface GenreVerdict {
     /** No excluded genre applies, or an override says to keep the film. */
     data object Keep : GenreVerdict
 
     /** Kept, but it might belong to an excluded genre. The result shows the [reasons] instead of deciding silently. */
-    data class Unclear(val reasons: List<String>) : GenreVerdict
+    data class Unclear(val reasons: List<GenreReason>) : GenreVerdict
 
     /** Left out of the result; the result lists the title with the [reason]. */
-    data class Exclude(val reason: String) : GenreVerdict
+    data class Exclude(val reason: GenreReason) : GenreVerdict
 }
 
 /**
@@ -117,18 +150,17 @@ class GenreFilter(terms: Set<String>, private val rules: GenreRules, private val
         fun String.isThisGenre() = FilmText.normalize(this).let { genre -> words.any { it in genre } }
 
         if (key in termRules.never) return GenreVerdict.Keep
-        if (key in termRules.always) return GenreVerdict.Exclude("always excluded as '$term' (genre-rules.yaml)")
+        if (key in termRules.always) return GenreVerdict.Exclude(GenreReason.AlwaysExcluded(term))
 
         known.entries.firstOrNull { (genre, _) -> genre.isThisGenre() }?.let { (genre, sources) ->
-            return GenreVerdict.Exclude("genre '$genre' (${sources.joinToString { it.host }})")
+            return GenreVerdict.Exclude(GenreReason.SourceGenre(term, genre, sources))
         }
         val onlyBerlinDe = known.isNotEmpty() && known.values.all { it == setOf(SourceId.BERLIN_DE) }
         val relatedGenre = known.keys.firstOrNull { genre -> termRules.related.any { it in FilmText.normalize(genre) } }
         return when {
-            known.isEmpty() -> GenreVerdict.Unclear(listOf("no source gives a genre"))
-            words.any { it in key } -> GenreVerdict.Unclear(listOf("title mentions '$term', but no source lists it as a genre"))
-            onlyBerlinDe && relatedGenre != null ->
-                GenreVerdict.Unclear(listOf("only berlin.de's single genre is known: '$relatedGenre'"))
+            known.isEmpty() -> GenreVerdict.Unclear(listOf(GenreReason.NoGenreKnown))
+            words.any { it in key } -> GenreVerdict.Unclear(listOf(GenreReason.TitleMentions(term)))
+            onlyBerlinDe && relatedGenre != null -> GenreVerdict.Unclear(listOf(GenreReason.OnlyBerlinDeGenre(relatedGenre)))
             else -> GenreVerdict.Keep
         }
     }

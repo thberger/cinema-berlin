@@ -61,7 +61,8 @@ class UciCoverageTest {
     @Test
     fun `versions on the fixture follow the language token`() {
         val tomorrow = current(FixtureTime.TOMORROW).showtimes
-        val avengersPremiere = current(LocalDate(2026, 12, 16)).showtimes.filter { it.filmTitle == "Avengers: Doomsday" }
+        // The premiere lies after the published week, so its showtimes are read straight from the page.
+        val avengersPremiere = site82.performances.map { it.toShowtime(request82) }.filter { it.filmTitle == "Avengers: Doomsday" }
 
         assertEquals(Version.OV, tomorrow.single { it.filmTitle == "Die Odyssee" }.version)
         assertEquals(Version.OmU, tomorrow.single { it.filmTitle == "You Can See Everything" }.version)
@@ -83,20 +84,28 @@ class UciCoverageTest {
     }
 
     @Test
-    fun `a later day with presales counts as current`() {
-        // Friday 04.12 lies beyond the published week, but its two presale performances are real.
-        assertEquals(2, current(LocalDate(2026, 12, 4)).showtimes.size)
+    fun `the published week runs to Wednesday 2026-12-02`() {
+        assertEquals(42, current(LocalDate(2026, 12, 2)).showtimes.size)
+    }
+
+    @Test
+    fun `presale days after the published week are not yet published, even with many sessions`() {
+        // Fri 04.12.: two Dune re-runs. Wed 16.12.: 20 sessions, but only of Avengers' and Dune 3's premieres.
+        listOf(LocalDate(2026, 12, 4) to "2 films", LocalDate(2026, 12, 16) to "2 films").forEach { (date, films) ->
+            val reason = assertIs<CinemaOutcome.NotYetPublished>(site82.outcomeOn(date, request82)).reason
+            assertTrue("$films on $date" in reason, reason)
+        }
     }
 
     @Test
     fun `an empty today is still current`() {
-        val html = UciTestData.syntheticPage(
-            listOf(UciTestData.syntheticFilm("Film", "1", listOf(UciTestData.syntheticPerformance("AAA", "20261129", "20:00")))),
-        )
-        val page = assertIs<UciPage.Program>(UciProgramParser.parse(html))
+        val tomorrowsFilms = (1..4).map { n ->
+            UciTestData.syntheticFilm("Film $n", "$n", listOf(UciTestData.syntheticPerformance("AAA$n", "20261129", "20:00")))
+        }
+        val page = assertIs<UciPage.Program>(UciProgramParser.parse(UciTestData.syntheticPage(tomorrowsFilms)))
 
         assertEquals(CinemaOutcome.Current(emptyList()), page.outcomeOn(FixtureTime.TODAY, request82))
-        assertEquals(1, assertIs<CinemaOutcome.Current>(page.outcomeOn(FixtureTime.TOMORROW, request82)).showtimes.size)
+        assertEquals(4, assertIs<CinemaOutcome.Current>(page.outcomeOn(FixtureTime.TOMORROW, request82)).showtimes.size)
     }
 
     @Test
@@ -123,6 +132,22 @@ class UciCoverageTest {
             val outcome = assertIs<CinemaOutcome.Stale>(site82.outcomeOn(date, nextMorning))
             assertTrue("not rendered today" in outcome.reason, outcome.reason)
         }
+    }
+
+    @Test
+    fun `just after midnight the CDN's copy from the evening before is still current`() {
+        // 00:10 in Berlin on the 29th; the cached page was rendered on the 28th and lists all of the 29th.
+        val justAfterMidnight = request82.copy(fetchedAt = Instant.parse("2026-11-28T23:10:00Z"))
+
+        assertEquals(56, assertIs<CinemaOutcome.Current>(site82.outcomeOn(FixtureTime.TOMORROW, justAfterMidnight)).showtimes.size)
+        assertIs<CinemaOutcome.Current>(site82.outcomeOn(LocalDate(2026, 11, 30), justAfterMidnight))
+    }
+
+    @Test
+    fun `half an hour after midnight yesterday's page is stale`() {
+        val laterThatNight = request82.copy(fetchedAt = Instant.parse("2026-11-28T23:31:00Z"))
+
+        assertIs<CinemaOutcome.Stale>(site82.outcomeOn(FixtureTime.TOMORROW, laterThatNight))
     }
 
     @Test

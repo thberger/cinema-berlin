@@ -6,6 +6,7 @@ import berlin.cinema.domain.Showtime
 import berlin.cinema.domain.SourceId
 import berlin.cinema.domain.Version
 import berlin.cinema.domain.toBerlinDateTime
+import berlin.cinema.sources.RegularDays
 import io.ktor.http.encodeURLParameter
 import kotlinx.datetime.LocalDate
 import kotlinx.serialization.SerializationException
@@ -28,7 +29,10 @@ internal sealed interface CineStarResponse {
         val showings: List<CineStarShowing>,
         /** The fetch date in Berlin. */
         val fetchedOn: LocalDate,
-        /** Latest date with a regular showtime (see [CineStarShowing.isRegular]); `null` if there is none. */
+        /**
+         * Last day of the weekly program: the end of the unbroken run of days with enough regular
+         * films ([CineStarShowing.isRegular], counted by [RegularDays]). `null` if no run starts today or tomorrow.
+         */
         val horizon: LocalDate?,
         val warnings: List<String>,
     ) : CineStarResponse {
@@ -67,8 +71,11 @@ internal fun CineStarResponse.outcomeFor(date: LocalDate): CinemaOutcome = when 
     is CineStarResponse.WrongCinema ->
         CinemaOutcome.Stale("Response lists showtimes for CineStar cinema ${foundIds.joinToString()} instead of $expectedId")
     is CineStarResponse.Program -> when {
-        horizon == null -> CinemaOutcome.Stale("Response has no regular film showtimes")
+        showings.none { it.isRegular } -> CinemaOutcome.Stale("Response has no regular film showtimes")
         date < fetchedOn -> CinemaOutcome.Stale("CineStar drops shows once they start, so the past date $date is not covered")
+        // Today is always in the published film week; it may be thin because started shows are gone.
+        date == fetchedOn -> CinemaOutcome.Current(showtimesOn(date))
+        horizon == null -> CinemaOutcome.NotYetPublished("CineStar shows no regular program after $fetchedOn yet")
         date > horizon -> CinemaOutcome.NotYetPublished("CineStar's regular program currently ends on $horizon")
         else -> CinemaOutcome.Current(showtimesOn(date))
     }
@@ -88,8 +95,11 @@ internal object CineStarParser {
         val shows = elements.mapNotNull { it.toShowOrNull() }
         val dtos = shows.flatMap { show -> show.showtimes.map { show to it } }
 
-        val foreignIds = dtos.map { (_, dto) -> dto.cinema?.toString() ?: "(none)" }.filter { it != expectedId }.toSet()
+        // Only an explicit other ID means a wrong program. A showtime without the field comes from this
+        // cinema's own endpoint like the rest, so it is kept, with a warning.
+        val foreignIds = dtos.mapNotNull { (_, dto) -> dto.cinema?.toString() }.filter { it != expectedId }.toSet()
         if (foreignIds.isNotEmpty()) return CineStarResponse.WrongCinema(expectedId, foreignIds)
+        val withoutCinema = dtos.count { (_, dto) -> dto.cinema == null }
 
         val reader = ShowingReader(cinema, expectedId, fetchedAt)
         val parsed = dtos.mapNotNull { (show, dto) -> reader.read(show, dto) }
@@ -98,13 +108,19 @@ internal object CineStarParser {
             .distinctBy { it.sessionKey }
             .sortedWith(compareBy({ it.showtime.start }, { it.showtime.filmTitle }))
 
+        val regularDays = RegularDays.of(
+            showings.filter { it.isRegular },
+            day = { it.showtime.start.date },
+            film = { it.showtime.sourceFilmId ?: it.showtime.filmTitle },
+        )
         return CineStarResponse.Program(
             showings = showings,
             fetchedOn = reader.fetchedOn,
-            horizon = showings.filter { it.isRegular }.maxOfOrNull { it.showtime.start.date },
+            horizon = regularDays.horizon(reader.fetchedOn),
             warnings = listOfNotNull(
                 (elements.size - shows.size).takeIf { it > 0 }?.let { "Skipped $it malformed shows" },
                 (dtos.size - parsed.size).takeIf { it > 0 }?.let { "Skipped $it showtimes without a readable title or datetime" },
+                withoutCinema.takeIf { it > 0 }?.let { "$it showtimes without a cinema field, taken as cinema $expectedId" },
                 oldCopyWarning(parsed, fetchedAt),
                 unknownVersionWarning(showings),
             ),

@@ -30,7 +30,8 @@ internal sealed interface TokenResult {
  * `HttpCookies` plugin on the shared client: that would also send cookies to other sources.
  *
  * The access token lives 12 h; we reuse it for [reuseFor] (counted with the injected [clock]).
- * The [Mutex] makes sure two concurrent fetches don't both request a token.
+ * The [Mutex] makes sure two concurrent fetches don't both request a token, neither at the start
+ * nor when both get a 401 for the same token ([renew]).
  */
 internal class GuestTokens(
     private val http: HttpClient,
@@ -42,11 +43,18 @@ internal class GuestTokens(
 
     /** The cached token while it is young enough, otherwise a new one. */
     suspend fun current(): TokenResult = mutex.withLock {
-        cached?.takeIf { clock.now() - it.obtainedAt < reuseFor }?.let(TokenResult::Ok) ?: requestNew()
+        cached?.takeIf(::isYoung)?.let(TokenResult::Ok) ?: requestNew()
     }
 
-    /** Throws the cached token away and requests a new one, e.g. after a 401. */
-    suspend fun renew(): TokenResult = mutex.withLock { requestNew() }
+    /**
+     * Replaces [rejected] after a 401. If another fetch has already replaced it while this one waited
+     * for the lock, its newer token is returned instead of requesting yet another one.
+     */
+    suspend fun renew(rejected: GuestToken?): TokenResult = mutex.withLock {
+        cached?.takeIf { it != rejected && isYoung(it) }?.let(TokenResult::Ok) ?: requestNew()
+    }
+
+    private fun isYoung(token: GuestToken): Boolean = clock.now() - token.obtainedAt < reuseFor
 
     private suspend fun requestNew(): TokenResult {
         cached = null

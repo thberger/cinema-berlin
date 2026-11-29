@@ -1,8 +1,10 @@
 package berlin.cinema.sources.cinemaxx
 
+import berlin.cinema.domain.BerlinZone
 import berlin.cinema.domain.CinemaOutcome
 import berlin.cinema.domain.SourceId
 import berlin.cinema.domain.SourceResult
+import berlin.cinema.testsupport.FixedClock
 import berlin.cinema.testsupport.FixtureTime
 import berlin.cinema.testsupport.Fixtures
 import berlin.cinema.testsupport.mockHttpClient
@@ -18,6 +20,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.runBlocking
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
+import kotlinx.datetime.toInstant
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -102,6 +105,8 @@ class CinemaxxAdapterTest {
 
     private val today = FixtureTime.TODAY
     private val tomorrow = FixtureTime.TOMORROW
+    private val dec15 = LocalDate(2026, 12, 15)
+    private val dec16 = LocalDate(2026, 12, 16)
 
     private fun fetch(fake: FakeCinemaxx, dates: List<LocalDate>, clock: Clock = FixtureTime.clock): List<SourceResult> =
         runBlocking { CinemaxxAdapter(fake.client, clock).fetch(dates, listOf(potsdamerPlatz)) }
@@ -139,11 +144,13 @@ class CinemaxxAdapterTest {
         assertEquals(LocalDateTime(2026, 11, 28, 22, 30), showtimes.first().start)
     }
 
+    // The request mechanics tests ask for today: at 22:40 that needs no lead-in request for the day before.
+
     @Test
     fun `requests carry the token cookies, the Accept header and the documented query`() {
         val fake = fixtureServer()
 
-        fetch(fake, listOf(tomorrow))
+        fetch(fake, listOf(today))
 
         val tokenRequest = fake.tokenRequests.single()
         assertEquals(HttpMethod.Post, tokenRequest.method)
@@ -153,7 +160,7 @@ class CinemaxxAdapterTest {
         assertEquals(HttpMethod.Get, filmsRequest.method)
         assertEquals("https://www.cinemaxx.de", "${filmsRequest.url.protocol.name}://${filmsRequest.url.host}")
         assertEquals(
-            mapOf("showingDate" to "2026-11-29", "minEmbargoLevel" to "3", "includesSession" to "true", "includeSessionAttributes" to "true"),
+            mapOf("showingDate" to "2026-11-28", "minEmbargoLevel" to "3", "includesSession" to "true", "includeSessionAttributes" to "true"),
             filmsRequest.url.parameters.names().associateWith { filmsRequest.url.parameters[it] },
         )
         assertEquals("application/json", filmsRequest.headers[HttpHeaders.Accept])
@@ -165,9 +172,9 @@ class CinemaxxAdapterTest {
         // Token 1 is "expired": only token 2 is accepted.
         val fake = fixtureServer(accepts = { it >= 2 })
 
-        val result = fetch(fake, listOf(tomorrow)).single()
+        val result = fetch(fake, listOf(today)).single()
 
-        assertEquals(84, result.current().showtimes.size)
+        assertEquals(11, result.current().showtimes.size)
         assertEquals(2, fake.tokenRequests.size)
         assertEquals(
             listOf("fake-access-1", "fake-access-2"),
@@ -179,7 +186,7 @@ class CinemaxxAdapterTest {
     fun `a second 401 is not retried again and makes the date unreachable`() {
         val fake = fixtureServer(accepts = { false })
 
-        val result = fetch(fake, listOf(tomorrow)).single()
+        val result = fetch(fake, listOf(today)).single()
 
         assertIs<SourceResult.Unreachable>(result)
         assertEquals(2, fake.tokenRequests.size)
@@ -252,38 +259,99 @@ class CinemaxxAdapterTest {
         assertIs<CinemaOutcome.Stale>(fetch(fake, listOf(date)).single().outcome())
     }
 
+    /** The all-dates fixture cut into per-date responses for 15. and 16.12., the only days with after-midnight sessions. */
+    private fun premiereServer() = FakeCinemaxx(
+        filmsByDate = listOf(dec15, dec16).associateWith { CinemaxxFixtures.allDates.onlyGroupsOn(it) },
+    )
+
+    private fun berlinClock(isoLocal: String): Clock = FixedClock(LocalDateTime.parse(isoLocal).toInstant(BerlinZone))
+
+    private fun FakeCinemaxx.requestedDates(): List<String?> = filmRequests.map { it.url.parameters["showingDate"] }
+
     @Test
-    fun `after-midnight sessions move from the previous day's response to their calendar day`() {
-        val dec15 = LocalDate(2026, 12, 15)
-        val dec16 = LocalDate(2026, 12, 16)
-        val fake = FakeCinemaxx(
-            filmsByDate = mapOf(
-                dec15 to CinemaxxFixtures.allDates.onlyGroupsOn(dec15),
-                dec16 to CinemaxxFixtures.allDates.onlyGroupsOn(dec16),
-            ),
-        )
+    fun `during the night today's after-midnight sessions come from yesterday's response`() {
+        val fake = premiereServer()
 
-        val (first, second) = fetch(fake, listOf(dec15, dec16)).map { it.current().showtimes }
+        val showtimes = fetch(fake, listOf(dec16), clock = berlinClock("2026-12-16T00:30")).single().current().showtimes
 
-        assertEquals(4, first.size)
-        assertTrue(first.all { it.start.date == dec15 && it.filmTitle == "Dune: Part Three" })
-        assertEquals(24, second.size)
+        assertEquals(listOf("2026-12-15", "2026-12-16"), fake.requestedDates())
+        assertEquals(24, showtimes.size)
         assertEquals(
             listOf("00:01", "00:05", "00:10", "00:15"),
-            second.take(4).map { it.start.time.toString() },
+            showtimes.take(4).map { it.start.time.toString() },
             "the 20 sessions of the 16th's own response plus the 4 after-midnight ones from the 15th",
         )
     }
 
     @Test
-    fun `after-midnight sessions of a date that was not requested are dropped`() {
-        val dec15 = LocalDate(2026, 12, 15)
-        val fake = FakeCinemaxx(filmsByDate = mapOf(dec15 to CinemaxxFixtures.allDates.onlyGroupsOn(dec15)))
+    fun `after 6 in the morning yesterday's response is not requested`() {
+        val fake = premiereServer()
 
-        val showtimes = fetch(fake, listOf(dec15)).single().current().showtimes
+        fetch(fake, listOf(dec16), clock = berlinClock("2026-12-16T06:00"))
+
+        assertEquals(listOf("2026-12-16"), fake.requestedDates())
+    }
+
+    @Test
+    fun `a future first date also gets the day before requested, for its after-midnight sessions`() {
+        val fake = fixtureServer()
+
+        val result = fetch(fake, listOf(tomorrow)).single()
+
+        assertEquals(listOf("2026-11-28", "2026-11-29"), fake.requestedDates())
+        assertEquals(84, result.current().showtimes.size)
+        assertEquals(1, fake.tokenRequests.size)
+    }
+
+    @Test
+    fun `a failed lead-in request only adds a warning to the first date`() {
+        val fake = FakeCinemaxx(filmsByDate = mapOf(tomorrow to CinemaxxFixtures.tomorrow))
+
+        val result = assertIs<SourceResult.Fetched>(fetch(fake, listOf(tomorrow)).single())
+
+        assertEquals(84, result.current().showtimes.size)
+        assertEquals(1, result.warnings.count { "after-midnight shows" in it }, result.warnings.toString())
+    }
+
+    @Test
+    fun `after-midnight sessions of a date that was not requested are dropped`() {
+        val showtimes = fetch(premiereServer(), listOf(dec15), clock = berlinClock("2026-12-15T20:00")).single().current().showtimes
 
         assertEquals(4, showtimes.size)
-        assertTrue(showtimes.all { it.start.date == dec15 })
+        assertTrue(showtimes.all { it.start.date == dec15 && it.filmTitle == "Dune: Part Three" })
+    }
+
+    @Test
+    fun `a future date with only presales and premieres is not yet published, however many sessions it has`() {
+        // Seen from 28.11.: the 16th lists 20 sessions, but of two films (Avengers' and Dune 3's premieres).
+        val outcome = fetch(premiereServer(), listOf(dec16)).single().outcome()
+
+        val reason = assertIs<CinemaOutcome.NotYetPublished>(outcome).reason
+        assertTrue("2 films on 2026-12-16" in reason, reason)
+    }
+
+    @Test
+    fun `a past date is stale, because its started shows are gone`() {
+        val outcome = fetch(premiereServer(), listOf(dec15), clock = berlinClock("2026-12-16T10:00")).single().outcome()
+
+        assertIs<CinemaOutcome.Stale>(outcome)
+    }
+
+    @Test
+    fun `two fetches rejected with the same token renew it only once`() = runBlocking<Unit> {
+        val fake = fixtureServer(accepts = { it >= 2 })
+        val tokens = GuestTokens(fake.client, FixtureTime.clock, 11.hours)
+        val rejected = assertIs<TokenResult.Ok>(tokens.current()).token
+
+        // The second call stands for a fetch that got its 401 while the first one was renewing.
+        val renewed = tokens.renew(rejected)
+        val renewedAgain = tokens.renew(rejected)
+
+        assertEquals(renewed, renewedAgain)
+        assertEquals(2, fake.tokenRequests.size)
+        // A 401 for the renewed token does get yet another one.
+        tokens.renew(assertIs<TokenResult.Ok>(renewed).token)
+        assertEquals(3, fake.tokenRequests.size)
     }
 
     @Test
@@ -322,9 +390,9 @@ class CinemaxxAdapterTest {
     fun `a date requested twice is fetched once and answered twice`() {
         val fake = fixtureServer()
 
-        val results = fetch(fake, listOf(tomorrow, tomorrow))
+        val results = fetch(fake, listOf(today, today))
 
-        assertEquals(listOf(tomorrow, tomorrow), results.map { it.date })
+        assertEquals(listOf(today, today), results.map { it.date })
         assertEquals(1, fake.filmRequests.size)
     }
 

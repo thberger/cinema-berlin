@@ -107,6 +107,50 @@ class CineStarParserTest {
     }
 
     @Test
+    fun `a single special screening of a running film doesn't stretch the horizon`() {
+        // Four released films on 29. and 30.11.; one of them also has a special screening on Fri 04.12.
+        val films = (1..4).joinToString(",") { n ->
+            val special = if (n == 1) """,{"id":${n}9,"cinema":3,"datetime":"2026-12-04 20:00 CET","attributes":["LANG_DE"]}""" else ""
+            """{"_type":"movie","id":$n,"movie":$n,"cinema":3,"title":"Film $n","startDate":"2026-11-01 00:00 CET","showtimes":[
+                {"id":${n}1,"cinema":3,"datetime":"2026-11-29 20:00 CET","attributes":["LANG_DE"]},
+                {"id":${n}2,"cinema":3,"datetime":"2026-11-30 20:00 CET","attributes":["LANG_DE"]}$special]}"""
+        }
+        val program = assertIs<CineStarResponse.Program>(CineStarParser.read("[$films]", cubix, NOW))
+
+        assertEquals(LocalDate(2026, 11, 30), program.horizon)
+        assertIs<CinemaOutcome.NotYetPublished>(program.outcomeFor(LocalDate(2026, 12, 1)))
+        assertIs<CinemaOutcome.NotYetPublished>(program.outcomeFor(LocalDate(2026, 12, 4)))
+    }
+
+    @Test
+    fun `late in the evening before an unpublished week, today is current and tomorrow is not`() {
+        // 22:40: two films still to come today, and tomorrow only an event. No program run starts by tomorrow.
+        val body = """
+            [{"_type":"movie","id":1,"movie":1,"cinema":3,"title":"Film 1","startDate":"2026-11-01 00:00 CET",
+              "showtimes":[{"id":11,"cinema":3,"datetime":"2026-11-28 23:00 CET","attributes":["LANG_DE"]}]},
+             {"_type":"movie","id":2,"movie":2,"cinema":3,"title":"Film 2","startDate":"2026-11-01 00:00 CET",
+              "showtimes":[{"id":21,"cinema":3,"datetime":"2026-11-28 23:10 CET","attributes":["LANG_DE"]}]},
+             {"_type":"event","id":3,"cinema":3,"title":"Live aus der MET","startDate":"2026-11-29 00:00 CET",
+              "showtimes":[{"id":31,"cinema":3,"datetime":"2026-11-29 19:00 CET","attributes":["LANG_DE"]}]}]
+        """.trimIndent()
+        val program = assertIs<CineStarResponse.Program>(CineStarParser.read(body, cubix, NOW))
+
+        assertEquals(null, program.horizon)
+        assertEquals(2, program.currentOn(TODAY).size)
+        assertIs<CinemaOutcome.NotYetPublished>(program.outcomeFor(TOMORROW))
+    }
+
+    @Test
+    fun `a showtime without a cinema field is kept, with a warning`() {
+        val withoutField = CineStarFixtures.text(CUBIX).withoutCinemaOnFirstShowtime()
+
+        val program = assertIs<CineStarResponse.Program>(CineStarParser.read(withoutField, cubix, NOW))
+
+        assertEquals(program(CUBIX, cubix).showings, program.showings)
+        assertTrue(program.warnings.any { "1 showtimes without a cinema field" in it }, program.warnings.toString())
+    }
+
+    @Test
     fun `a date before the fetch date is stale because started shows are gone`() {
         assertIs<CinemaOutcome.Stale>(read(CUBIX, cubix).outcomeFor(LocalDate(2026, 11, 27)))
     }
@@ -184,7 +228,8 @@ class CineStarParserTest {
 
         val program = assertIs<CineStarResponse.Program>(CineStarParser.read(body, cubix, NOW))
 
-        val showtime = program.currentOn(TOMORROW).single()
+        // One film is too few for a program day, so the parsed showings are checked, not the outcome.
+        val showtime = program.showings.single().showtime
         assertEquals("Film & Freunde", showtime.filmTitle)
         assertEquals(Version.DF, showtime.version)
         assertEquals(listOf("Skipped 1 malformed shows", "Skipped 1 showtimes without a readable title or datetime"), program.warnings)
@@ -198,7 +243,7 @@ class CineStarParserTest {
               "showtimes":[{"id":10,"cinema":3,"datetime":"2026-11-29 20:00 CET","attributes":["LANG_DE"]}]}]
         """.trimIndent()
 
-        val showtime = CineStarParser.read(body, cubix, NOW).currentOn(TOMORROW).single()
+        val showtime = assertIs<CineStarResponse.Program>(CineStarParser.read(body, cubix, NOW)).showings.single().showtime
 
         assertEquals("https://www.cinestar.de/kino-berlin-cubix-am-alexanderplatz/film/film", showtime.bookingUrl)
         assertEquals("show:1", showtime.sourceFilmId)

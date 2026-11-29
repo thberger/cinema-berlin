@@ -112,6 +112,10 @@ Trimmed raw excerpt (`kinodetail-30200-fsk.html`; the chain variant is from `kin
 - **The cinema page has no genres, runtime or FSK.** The `kino_genre` select in the search form is a global list, not per film.
 - Special events and series appear as normal "films": `Sneak Preview` (10002), `Japan #3`, `San Sebastián@Babylon`, `Peak Performance Film Tour`, `Filmmaker's Choice: …`, `Royal Ballet & Opera …`, `Parkway Drive: Home`.
 - One `23:59` was seen (Babylon, Nosferatu), which is probably a midnight show. No `00:xx` to `05:xx` times were seen.
+  Times within a cell are always in ascending order (177 multi-time cells checked). So the parser reads a time
+  earlier than the one before it (`22:30, 00:15`) as the next calendar day. A row starting with a time before 05:00
+  stays on its own day with a warning: whether berlin.de files after-midnight shows under the evening before is
+  still unverified.
 
 ## 6. Request budget
 - **Showtimes: 1 request per cinema, so about 40 per refresh**, and today plus tomorrow cost the same as one day. At 2 s spacing a refresh takes about 80 to 100 s. The CDN caches pages for 120 s, so the data changes slowly; 1 or 2 refreshes a day is enough (e.g. 06:00 plus around 14:00).

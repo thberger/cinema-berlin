@@ -24,14 +24,18 @@ import kotlin.time.Instant
  * Date validation, per cinema and requested date:
  * - HTTP error, or a body that is not a JSON array → that cinema is `Unreachable`.
  *   If every cinema fails → [SourceResult.Unreachable].
- * - Any showtime whose `cinema` is not the requested ID → `Stale` (wrong program served).
- * - The *horizon* is the latest date with a regular showtime: a `_type: "movie"` show already released
- *   on the fetch date. Events and presales of upcoming films are not counted, because they run months
- *   ahead of the weekly program (Thursday–Wednesday, published on Tuesdays). Then:
+ * - Any showtime whose `cinema` is another ID → `Stale` (wrong program served). A showtime without
+ *   the field is kept, with a warning.
+ * - Only *regular* showtimes measure the weekly program (Thursday–Wednesday, published on Tuesdays):
+ *   a `_type: "movie"` show already released on the fetch date. Events and presales of upcoming films
+ *   run months ahead of it. The *horizon* is the end of the unbroken run of days with enough regular
+ *   films ([berlin.cinema.sources.RegularDays]), so a single special screening of a running film next
+ *   Friday doesn't extend it. Then:
  *   - no regular showtimes at all → `Stale`;
  *   - date before the fetch date → `Stale` (started shows are dropped, so a past day is never complete);
+ *   - the fetch date itself → `Current`, possibly empty (late evening, when all of today's shows have started);
  *   - date after the horizon → `NotYetPublished` (e.g. Thursday, asked for on Wednesday before the update);
- *   - otherwise → `Current`, possibly empty (late evening, when all of today's shows have started).
+ *   - otherwise → `Current`.
  * - A showtime that started more than 30 min before the fetch only adds a warning: the CDN served an
  *   older copy, but its data is still the source's latest word for the remaining shows.
  *

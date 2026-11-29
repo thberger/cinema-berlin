@@ -2,6 +2,7 @@ package berlin.cinema.sources.berlinde
 
 import berlin.cinema.testsupport.FixtureTime
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.LocalTime
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -55,5 +56,17 @@ class CellsTest {
     @Test
     fun `a midnight show stays on its row's day`() {
         assertEquals(TimeEntry(LocalTime(23, 59), "OmenglU"), TimeEntry.parse("23:59 (OmenglU)"))
+    }
+
+    @Test
+    fun `times that run backwards in a cell continue on the next day`() {
+        val saturday = LocalDate(2026, 11, 28)
+        val times = listOf(LocalTime(22, 30), LocalTime(23, 59), LocalTime(0, 15), LocalTime(1, 30))
+
+        assertEquals(
+            listOf(LocalDateTime(2026, 11, 28, 22, 30), LocalDateTime(2026, 11, 28, 23, 59), LocalDateTime(2026, 11, 29, 0, 15), LocalDateTime(2026, 11, 29, 1, 30)),
+            startsOf(saturday, times),
+        )
+        assertEquals(listOf(LocalDateTime(2026, 11, 28, 0, 15)), startsOf(saturday, listOf(LocalTime(0, 15))))
     }
 }

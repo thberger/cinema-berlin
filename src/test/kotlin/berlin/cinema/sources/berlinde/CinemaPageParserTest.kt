@@ -142,6 +142,36 @@ class CinemaPageParserTest {
     }
 
     @Test
+    fun `a time after a later one in the same cell has passed midnight and moves to the next day`() {
+        val lateNight = BerlinDePages.fsk.editedHtml {
+            val cells = select("div.modul-accordion tbody > tr").first()?.select("td")
+            cells?.get(0)?.text("Sa, 28.11.26")
+            cells?.get(1)?.text("20:00 (OmU), 22:30 (OmU), 00:15 (OmU)")
+        }
+
+        val page = parse(lateNight)
+
+        val moved = page.screenings.single { it.start.time.toString() == "00:15" }
+        assertEquals(LocalDateTime(2026, 11, 29, 0, 15), moved.start)
+        assertEquals(Version.OmU, moved.version)
+        assertEquals(emptyList(), page.warnings)
+    }
+
+    @Test
+    fun `a row that starts with an early-morning time stays on its day, with a warning`() {
+        val early = BerlinDePages.fsk.editedHtml {
+            val cells = select("div.modul-accordion tbody > tr").first()?.select("td")
+            cells?.get(0)?.text("Sa, 28.11.26")
+            cells?.get(1)?.text("00:15 (OmU)")
+        }
+
+        val page = parse(early)
+
+        assertEquals(LocalDateTime(2026, 11, 28, 0, 15), page.screenings.single { it.start.time.toString() == "00:15" }.start)
+        assertTrue(page.warnings.single().contains("after-midnight show"), page.warnings.toString())
+    }
+
+    @Test
     fun `unknown suffixes and wrong weekdays are kept, with a warning`() {
         val odd = BerlinDePages.fsk.editedHtml {
             val firstRow = select("div.modul-accordion tbody > tr").first()

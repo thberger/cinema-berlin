@@ -1,10 +1,13 @@
 package berlin.cinema.sources.berlinde
 
 import berlin.cinema.domain.Version
+import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateRange
 import kotlinx.datetime.LocalDateTime
+import kotlinx.datetime.LocalTime
 import kotlinx.datetime.format.char
+import kotlinx.datetime.plus
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
@@ -29,7 +32,7 @@ internal data class Screening(
     /** berlin.de's film ID from the `filmdetail.php/<id>` link, digits only. */
     val filmId: String,
     val title: FilmTitle,
-    /** Berlin wall-clock time: the row's date plus the entry's time. */
+    /** Berlin wall-clock time: the row's date plus the entry's time, or the next day past midnight (see [startsOf]). */
     val start: LocalDateTime,
     val version: Version,
     /** The time's suffix as written, e.g. "DFmEnglU"; null for a time without suffix (German version). */
@@ -111,11 +114,35 @@ private fun Element.rowScreenings(filmId: String, title: FilmTitle, today: Local
     if (!rowDate.weekdayMatches) warn("weekday in '$dateText' doesn't match ${rowDate.date} (film $filmId)")
 
     val entries = TimeEntry.parseCell(cells[1].text()) { warn("unreadable time '$it' on ${rowDate.date} for film $filmId") }
-    return entries.map { entry ->
-        val start = LocalDateTime(rowDate.date, entry.time)
+    val starts = startsOf(rowDate.date, entries.map { it.time })
+    // `zip` pairs each entry with its start; both lists have the same length.
+    return entries.zip(starts) { entry, start ->
+        if (start.date == rowDate.date && start.time < EARLY_MORNING_END) {
+            warn("$start for film $filmId: an after-midnight show of the day before, or a morning show? Kept on ${rowDate.date}")
+        }
         Screening(filmId, title, start, version = versionOf(entry.suffix, start, filmId, warn), rawVersion = entry.suffix)
     }
 }
+
+/**
+ * The start of each time of a row. A times cell lists its showings in order (all 177 multi-time cells
+ * in the samples do), so a time earlier than the one before it (`22:30, 00:15`) has passed midnight
+ * and lies on the next calendar day.
+ *
+ * A lone early time (`00:15` as a row's first entry) is ambiguous: berlin.de may list after-midnight
+ * shows under the calendar day or under the evening before; no sample had one. The row's day is kept
+ * and the parser warns, so a live page can settle it.
+ */
+internal fun startsOf(rowDay: LocalDate, times: List<LocalTime>): List<LocalDateTime> {
+    var day = rowDay
+    return times.mapIndexed { i, time ->
+        if (i > 0 && time < times[i - 1]) day = day.plus(1, DateTimeUnit.DAY)
+        LocalDateTime(day, time)
+    }
+}
+
+/** Earlier than this, a time on a row's own day may be an after-midnight show of the evening before. */
+private val EARLY_MORNING_END = LocalTime(5, 0)
 
 /** No suffix means the German version (docs/sources.md §5); an unknown suffix is kept raw. */
 private fun versionOf(suffix: String?, start: LocalDateTime, filmId: String, warn: (String) -> Unit): Version {

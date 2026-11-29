@@ -1,11 +1,13 @@
 package berlin.cinema.sources.cinemaxx
 
 import berlin.cinema.domain.Cinema
+import berlin.cinema.domain.CinemaId
 import berlin.cinema.domain.CinemaOutcome
 import berlin.cinema.domain.SourceId
 import berlin.cinema.domain.SourceResult
-import berlin.cinema.domain.todayInBerlin
+import berlin.cinema.domain.toBerlinDateTime
 import berlin.cinema.sources.HttpOutcome
+import berlin.cinema.sources.RegularDays
 import berlin.cinema.sources.SourceAdapter
 import berlin.cinema.sources.fetchText
 import io.ktor.client.HttpClient
@@ -16,7 +18,11 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.URLBuilder
 import io.ktor.http.appendPathSegments
+import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalDateTime
+import kotlinx.datetime.LocalTime
+import kotlinx.datetime.minus
 import kotlin.time.Clock
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.hours
@@ -37,11 +43,17 @@ internal const val CINEMAXX_BASE_URL = "https://www.cinemaxx.de"
  * - A `showingGroups[].date` (first 10 chars) that differs from the requested date → Stale.
  * - An empty `result` → `Current(emptyList())` for today (started shows drop out of the API, so
  *   a late evening is empty), `NotYetPublished` for a future date.
+ * - A past date → Stale: started shows are gone from the API, so its listing is never complete.
+ * - A future date with too few distinct films for a regular day ([RegularDays], compared with the
+ *   busiest date fetched for that cinema) → `NotYetPublished`: after the film week the API still
+ *   answers, but only with presales and events (e.g. a Thursday holding just two premieres).
  * - Otherwise → Current.
  *
  * Calendar day: after-midnight shows sit in the *previous* day's group. So the sessions of all
  * fetched dates are pooled (deduplicated by `sessionId`), and every Current date gets the sessions
  * whose `showTimeWithTimeZone` falls on it in Berlin. A session on a date that wasn't requested is dropped.
+ * The first requested date's own after-midnight shows sit in the group of the day before it, so that
+ * day is fetched too ([leadInDate]); it adds sessions to the pool but gets no result of its own.
  */
 class CinemaxxAdapter(
     private val http: HttpClient,
@@ -60,13 +72,49 @@ class CinemaxxAdapter(
         val tokenFailure = tokens.current() as? TokenResult.Failed
         if (tokenFailure != null) return dates.map { SourceResult.Unreachable(id, it, clock.now(), tokenFailure.reason) }
 
-        val today = clock.todayInBerlin()
+        val now = clock.now().toBerlinDateTime()
+        val today = now.date
+        val leadIn = leadInDate(dates, now)
         // `map`/`flatMap` are inline, so the suspend call inside runs sequentially: one request at a time.
-        val listings = dates.distinct().flatMap { date -> cinemas.map { cinema -> fetchListing(date, cinema, today) } }
+        val listings = (listOfNotNull(leadIn) + dates.distinct())
+            .flatMap { date -> cinemas.map { cinema -> fetchListing(date, cinema, today) } }
         val pool = listings
             .flatMap { (it.day as? DayListing.Covered)?.sessions.orEmpty() }
             .distinctBy { it.dedupKey }
-        return dates.map { date -> resultFor(date, listings.filter { it.date == date }, pool) }
+        val regularDays = cinemas.associate { cinema -> cinema.id to regularDaysOf(listings.filter { it.cinema == cinema }) }
+        val leadInWarnings = listings.filter { it.date == leadIn }.flatMap { it.leadInWarnings() }
+
+        val firstDate = dates.minOrNull()
+        return dates.map { date ->
+            val result = resultFor(date, today, listings.filter { it.date == date }, pool, regularDays)
+            if (date == firstDate && result is SourceResult.Fetched) result.copy(warnings = result.warnings + leadInWarnings) else result
+        }
+    }
+
+    /**
+     * The day before the first requested date, if its group can still hold after-midnight shows of that
+     * date: always for a future first date, and for today only until [AFTER_MIDNIGHT_END]. Later in
+     * the day yesterday's late shows have all started and dropped out of the API.
+     */
+    private fun leadInDate(dates: List<LocalDate>, now: LocalDateTime): LocalDate? {
+        val first = dates.minOrNull() ?: return null
+        val needed = first > now.date || (first == now.date && now.time < AFTER_MIDNIGHT_END)
+        return if (needed) first.minus(1, DateTimeUnit.DAY) else null
+    }
+
+    /** Distinct films per listing (its requested date, so after-midnight shows count for their group's day). */
+    private fun regularDaysOf(listings: List<Listing>): RegularDays = RegularDays(
+        listings.mapNotNull { listing ->
+            val sessions = (listing.day as? DayListing.Covered)?.sessions ?: return@mapNotNull null
+            listing.date to sessions.distinctBy { it.showtime.sourceFilmId ?: it.showtime.filmTitle }.size
+        }.toMap(),
+    )
+
+    /** The lead-in listing's parse warnings, and its failure, which means the first date may lack its after-midnight shows. */
+    private fun Listing.leadInWarnings(): List<String> = when (val day = day) {
+        is DayListing.Covered -> day.warnings
+        is DayListing.Failed -> listOf("${cinema.id}: listing for $date (after-midnight shows of the next day) failed: ${day.reason}")
+        is DayListing.NotYetPublished, is DayListing.Stale -> emptyList()
     }
 
     /** One films response, read for one date and cinema. */
@@ -86,10 +134,11 @@ class CinemaxxAdapter(
 
     /** GET with the guest-token cookies. A 401 means the token is no longer accepted: renew it once, retry once. */
     private suspend fun getWithToken(url: String): HttpOutcome {
-        val first = get(url, tokens.current())
+        val token = tokens.current()
+        val first = get(url, token)
         // Smart cast: right of `||`, `first` is known to be an HttpOutcome.Failed.
         if (first !is HttpOutcome.Failed || !first.isUnauthorized) return first
-        return get(url, tokens.renew())
+        return get(url, tokens.renew(rejected = (token as? TokenResult.Ok)?.token))
     }
 
     private suspend fun get(url: String, token: TokenResult): HttpOutcome = when (token) {
@@ -100,7 +149,13 @@ class CinemaxxAdapter(
         }
     }
 
-    private fun resultFor(date: LocalDate, listings: List<Listing>, pool: List<ListedSession>): SourceResult {
+    private fun resultFor(
+        date: LocalDate,
+        today: LocalDate,
+        listings: List<Listing>,
+        pool: List<ListedSession>,
+        regularDays: Map<CinemaId, RegularDays>,
+    ): SourceResult {
         val fetchedAt = listings.maxOf { it.fetchedAt }
         val failures = listings.mapNotNull { it.day as? DayListing.Failed }
         if (failures.size == listings.size) {
@@ -110,13 +165,23 @@ class CinemaxxAdapter(
             source = id,
             date = date,
             fetchedAt = fetchedAt,
-            cinemas = listings.associate { it.cinema.id to it.day.toOutcome(date, it.cinema, pool) },
+            cinemas = listings.associate { it.cinema.id to it.day.toOutcome(date, it.cinema, pool, today, regularDays.getValue(it.cinema.id)) },
             warnings = listings.flatMap { (it.day as? DayListing.Covered)?.warnings.orEmpty() },
         )
     }
 
-    private fun DayListing.toOutcome(date: LocalDate, cinema: Cinema, pool: List<ListedSession>): CinemaOutcome =
+    private fun DayListing.toOutcome(
+        date: LocalDate,
+        cinema: Cinema,
+        pool: List<ListedSession>,
+        today: LocalDate,
+        regularDays: RegularDays,
+    ): CinemaOutcome =
         when (this) {
+            is DayListing.Covered if date < today ->
+                CinemaOutcome.Stale("CinemaxX drops shows once they start, so the past date $date is not covered")
+            is DayListing.Covered if date > today && !regularDays.isRegular(date) ->
+                CinemaOutcome.NotYetPublished("CinemaxX: ${regularDays.thinDayReason(date)}")
             is DayListing.Covered -> CinemaOutcome.Current(
                 pool.map { it.showtime }
                     .filter { it.cinemaId == cinema.id && it.start.date == date }
@@ -136,6 +201,9 @@ class CinemaxxAdapter(
             parameters.append("includeSessionAttributes", "true")
         }.buildString()
 }
+
+/** Until this time, yesterday's group can still hold after-midnight shows of today that haven't started. */
+private val AFTER_MIDNIGHT_END = LocalTime(6, 0)
 
 /** An expired or missing guest token shows up as HTTP 401 with an empty body. */
 private val HttpOutcome.Failed.isUnauthorized: Boolean

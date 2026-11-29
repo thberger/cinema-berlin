@@ -8,6 +8,10 @@ import berlin.cinema.testsupport.FixtureTime
 import berlin.cinema.testsupport.Fixtures
 import berlin.cinema.testsupport.testCatalog
 import kotlinx.datetime.LocalDate
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.time.Instant
@@ -47,3 +51,14 @@ internal fun CineStarResponse.currentOn(date: LocalDate): List<Showtime> =
 /** The single showtime of [title] starting at [time] ("13:50"). */
 internal fun List<Showtime>.showtime(title: String, time: String): Showtime =
     single { it.filmTitle == title && it.start.time.toString() == time }
+
+/** This response with the `cinema` field removed from the first showtime of the first show that has one. */
+internal fun String.withoutCinemaOnFirstShowtime(): String {
+    val shows = cineStarJson.parseToJsonElement(this).jsonArray.toMutableList()
+    val index = shows.indexOfFirst { it.jsonObject["showtimes"]?.jsonArray?.isNotEmpty() == true }
+    val show = shows[index].jsonObject
+    val showtimes = show.getValue("showtimes").jsonArray
+    val first = JsonObject(showtimes.first().jsonObject - "cinema")
+    shows[index] = JsonObject(show + ("showtimes" to JsonArray(listOf(first) + showtimes.drop(1))))
+    return JsonArray(shows).toString()
+}

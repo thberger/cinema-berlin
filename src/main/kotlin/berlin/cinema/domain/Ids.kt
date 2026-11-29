@@ -16,12 +16,12 @@ value class CinemaId(val value: String) {
 }
 
 /** The sites we read showtimes from. An enum, not a value class: the set is fixed and known at compile time. */
-enum class SourceId(val host: String) {
-    YORCK("www.yorck.de"),
-    CINESTAR("www.cinestar.de"),
-    UCI("www.uci-kinowelt.de"),
-    CINEMAXX("www.cinemaxx.de"),
-    BERLIN_DE("www.berlin.de"),
+enum class SourceId(val host: String, val displayName: String) {
+    YORCK("www.yorck.de", "Yorck"),
+    CINESTAR("www.cinestar.de", "CineStar"),
+    UCI("www.uci-kinowelt.de", "UCI"),
+    CINEMAXX("www.cinemaxx.de", "CinemaxX"),
+    BERLIN_DE("www.berlin.de", "berlin.de"),
 }
 
 /**

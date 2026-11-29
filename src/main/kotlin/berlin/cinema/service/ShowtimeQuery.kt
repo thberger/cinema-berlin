@@ -65,15 +65,25 @@ data class ShowtimeQuery(
             else -> LocalDateTime(day, LocalTime(0, 0))
         }
         // Nothing that has started or starts within the lead time, even if `from` is earlier.
-        val earliest = maxOf(start, (now + minLead).toBerlinDateTime())
+        val earliest = maxOf(start, (now + minLead).toWholeMinute(roundUp = true).toBerlinDateTime())
 
         val end = when {
             until != null -> untilAfter(start, day, until)
             from == null && !isToday -> LocalDateTime(day, END_OF_DAY)
             // Through Instant, so that "+ 2 h" stays right on the night the clocks change.
-            else -> (start.toInstant(BerlinZone) + DEFAULT_SPAN).toBerlinDateTime()
+            else -> (start.toInstant(BerlinZone) + DEFAULT_SPAN).toWholeMinute(roundUp = false).toBerlinDateTime()
         }
         return TimeWindow(date = day, from = earliest, until = end)
+    }
+
+    /**
+     * Showings start on whole minutes, so rounding the window's ends inwards to whole minutes changes
+     * no result. It keeps the window readable: "20:14" instead of "20:13:07.986525". Berlin's offset
+     * from UTC is whole hours, so a whole minute in UTC is one in Berlin too.
+     */
+    private fun Instant.toWholeMinute(roundUp: Boolean): Instant {
+        val floor = Instant.fromEpochSeconds(epochSeconds - epochSeconds.mod(60L))
+        return if (roundUp && floor < this) floor + 1.minutes else floor
     }
 
     private fun untilAfter(start: LocalDateTime, day: LocalDate, until: LocalTime): LocalDateTime {

@@ -1,12 +1,16 @@
 package berlin.cinema
 
+import berlin.cinema.api.apiRoutes
 import berlin.cinema.api.healthRoutes
 import berlin.cinema.config.AppConfig
 import berlin.cinema.config.CinemaCatalogLoader
+import berlin.cinema.config.GenreRulesLoader
 import berlin.cinema.domain.CinemaCatalog
+import berlin.cinema.service.GenreRules
 import berlin.cinema.service.RefreshService
 import berlin.cinema.service.RefreshTrigger
 import berlin.cinema.service.Refresher
+import berlin.cinema.service.ShowtimeSearch
 import berlin.cinema.service.Sources
 import berlin.cinema.service.launchDailyRefresh
 import berlin.cinema.sources.PoliteHttpConfig
@@ -60,14 +64,21 @@ fun Application.module(config: AppConfig) {
 }
 
 /**
- * Wires the whole application for the given [sources]: plugins, the refresh and the routes.
+ * Wires the whole application for the given [sources]: plugins, the refresh, the search and the routes.
  *
  * It is an extension function on [Application] rather than a class with an `init` method,
  * so `main` and tests (`testApplication { application { module(config, catalog, fakes) } }`) call
  * the same code. Dependencies come in as parameters, which keeps this plain constructor injection
  * with no DI container.
  */
-fun Application.module(config: AppConfig, catalog: CinemaCatalog, sources: Sources, clock: Clock = Clock.System): RefreshService {
+fun Application.module(
+    config: AppConfig,
+    catalog: CinemaCatalog,
+    sources: Sources,
+    clock: Clock = Clock.System,
+    // Loaded here, at startup, so a broken genre-rules.yaml stops the start instead of the first search.
+    genreRules: GenreRules = GenreRulesLoader.loadDefault(),
+): RefreshService {
     install(CallId) {
         // Reuse an incoming X-Request-Id or create one, and echo it back in the response.
         header(HttpHeaders.XRequestId)
@@ -93,8 +104,11 @@ fun Application.module(config: AppConfig, catalog: CinemaCatalog, sources: Sourc
     }
     refreshScope.launchDailyRefresh(refresh, config.refreshAt, clock)
 
+    val search = ShowtimeSearch(catalog, genreRules, clock)
+
     routing {
         healthRoutes()
+        apiRoutes(refresh, search, catalog, clock, config.refreshAt)
     }
 
     log.info("Cinema Berlin started, public base URL {}, daily refresh at {} Berlin time", config.publicBaseUrl, config.refreshAt)

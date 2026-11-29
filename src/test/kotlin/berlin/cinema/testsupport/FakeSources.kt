@@ -3,10 +3,12 @@ package berlin.cinema.testsupport
 import berlin.cinema.domain.Cinema
 import berlin.cinema.domain.CinemaId
 import berlin.cinema.domain.CinemaOutcome
+import berlin.cinema.domain.Showtime
 import berlin.cinema.domain.SourceId
 import berlin.cinema.domain.SourceResult
 import berlin.cinema.service.Sources
 import berlin.cinema.sources.SourceAdapter
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.datetime.LocalDate
 import kotlin.time.Instant
 
@@ -44,3 +46,21 @@ fun fetched(source: SourceId, date: LocalDate, cinemas: Map<CinemaId, CinemaOutc
 
 fun unreachable(source: SourceId, date: LocalDate, reason: String = "HTTP 503", at: Instant = FixtureTime.NOW) =
     SourceResult.Unreachable(source, date, at, reason)
+
+/**
+ * Fakes in which every source lists exactly the showings of [program] that it gives for its own
+ * cinemas. If [gate] is set, the Yorck fetch waits for it, so a test can watch a running refresh.
+ */
+fun programSources(program: List<Showtime>, gate: CompletableDeferred<Unit>? = null): Sources =
+    fakeSources(
+        *SourceId.entries.map { source ->
+            FakeAdapter(source) { dates, cinemas ->
+                if (source == SourceId.YORCK) gate?.await()
+                dates.map { date ->
+                    fetched(source, date, cinemas.associate { cinema ->
+                        cinema.id to CinemaOutcome.Current(program.filter { it.cinemaId == cinema.id && it.source == source && it.start.date == date })
+                    })
+                }
+            }
+        }.toTypedArray(),
+    )

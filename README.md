@@ -3,7 +3,7 @@
 A Kotlin + Ktor service that collects today's showtimes from Berlin cinemas and serves them as a REST API, a small web UI and a remote MCP server for Claude.
 The full brief is in [`kino-berlin-startprompt-en.md`](kino-berlin-startprompt-en.md), and the source research is in [`docs/sources.md`](docs/sources.md).
 
-**Status:** Phase 4 (filters and queries). The service fetches all five sources at startup and every day at 14:00 Berlin time, and keeps the merged program for today and tomorrow in memory. The search behind the coming REST API, web UI and MCP tools is done, but not reachable yet: the only endpoint is `/health`, and the REST API follows in Phase 5.
+**Status:** Phase 5 (REST API). The service fetches all five sources at startup and every day at 14:00 Berlin time, keeps the merged program for today and tomorrow in memory, and serves it as a JSON API under `/api`. The web UI follows in Phase 6, MCP in Phase 7.
 
 ## Run locally
 
@@ -15,6 +15,10 @@ Requires a JDK (any version from 17 up runs Gradle). The build uses a JDK 21 too
 
 ```bash
 curl http://localhost:8080/health
+```
+
+```bash
+curl "http://localhost:8080/api/showtimes?area=inside_ring&lead=15&until=22:30"
 ```
 
 Run the tests with `./gradlew test`.
@@ -39,20 +43,31 @@ Phase 8 adds the WorkOS settings.
 - **What:** the four chain sources and berlin.de at the same time, then berlin.de again only for chain cinemas whose chain had no current data. A cold start makes about 230 requests and takes about 6 minutes, because it also loads film details for the genres (up to 150 berlin.de film pages). Later refreshes make about 40.
 - **Politely:** one shared HTTP client with an identifying User-Agent, at least 1 s between two requests to the same host (2 s for berlin.de), retries with backoff for 5xx, 429 and network errors, timeouts, and gzip. Booking hosts and robots.txt-disallowed paths are blocked in the client, redirects included. There is no HTTP cache, deliberately (see [`docs/sources.md`](docs/sources.md) §8).
 
+## REST API
+
+All responses are JSON and carry `Cache-Control: no-store`, because every answer depends on the current time. Berlin wall-clock times are ISO local date-times (`2026-11-29T19:30`), points in time are UTC instants (`2026-11-29T13:17:42Z`).
+
+| Endpoint | Answer |
+|---|---|
+| `GET /api/showtimes?…` | The showings in the window, chronological, plus the applied query, excluded and unclear titles, cinemas without current data (`gaps`), days the service doesn't hold, and the state of every source. `503` with `Retry-After` until the first refresh after a start is done; `400` with the parameter's name for a bad value or an unknown parameter |
+| `GET /api/cinemas` | The 48 cinemas, and the Bezirke with their Ortsteile for the area filter |
+| `GET /api/sources/status` | Per source: state (`current`, `partial`, `stale`, `unreachable`), last fetch, last success, counts, problems and warnings. Also whether a refresh is running, the last one, and the next daily one |
+| `POST /api/refresh` | Starts a refresh: `202` `started` or `already_running`; `429` `cooling_down` with `Retry-After` within 15 min of the last one |
+
 ## How searching works
 
-One query (`ShowtimeQuery`) serves the REST API, the web UI and MCP. Every part is optional:
+One query (`ShowtimeQuery`) serves the REST API, the web UI and MCP. Every part is optional; the first column is the query parameter of `GET /api/showtimes`. Lists may be comma-separated or repeated (`versions=OmU,OV`).
 
-| Part | Default | Meaning |
+| Parameter | Default | Meaning |
 |---|---|---|
-| `date` | today | The program day. Only today and tomorrow are held; other days come back as missing, never as empty |
-| `from` | now (today), 00:00 (later day) | Earliest start |
-| `minLead` | 15 min | How far ahead of now a showing must start. Started showings never appear |
-| `until` | `from` + 2 h; the whole day for a later day without `from` | Latest start, inclusive. A time before 06:00 earlier than `from` is the night after (`from 20:00 until 01:00`) |
-| `area` | all | `inside_ring`, or Bezirke/Ortsteile in any spelling (`Kreuzberg`, `neukoelln`, `Charlottenburg-Wilmersdorf`) |
+| `date` | today | `today`, `tomorrow` or `2026-11-29`. Only today and tomorrow are held; other days come back as missing, never as empty |
+| `from` | now (today), 00:00 (later day) | Earliest start, `19:30` |
+| `lead` | 15 | Minutes ahead of now a showing must start (0–720). Started showings never appear |
+| `until` | `from` + 2 h; the whole day for a later day without `from` | Latest start, inclusive. A time before 06:00 earlier than `from` is the night after (`from=20:00&until=01:00`) |
+| `area` | `all` | `inside_ring`, or Bezirke/Ortsteile in any spelling (`Kreuzberg`, `neukoelln`, `Charlottenburg-Wilmersdorf`) |
 | `film` | all | Part of the title, a few typos allowed (`nosfertau` finds *Nosferatu*) |
 | `versions` | all | `DF`, `OmU`, `OmeU`, `OV`, `DFmeU`, `Dub`, `Unknown` |
-| `excludeGenres` | `horror` | Matched as part of a genre name, so `horror` also catches *Horrorfilm* and *Horrorkomödie* |
+| `excludeGenres` | `horror` | Matched as part of a genre name, so `horror` also catches *Horrorfilm* and *Horrorkomödie*. `none` (or empty) switches the filter off |
 
 **The horror filter** looks at all genres of a title from every source, so a berlin.de cinema's film also gets the secondary genres a chain lists for it. Hand corrections go into [`src/main/resources/genre-rules.yaml`](src/main/resources/genre-rules.yaml): titles to always or never exclude, synonyms (*Gruselfilm*), and related genres. Films the filter can't decide stay in the result and are listed as unclear, with the reason:
 - no source gives any genre (sneak previews, events),
@@ -68,7 +83,7 @@ Cinema master data lives in [`src/main/resources/cinemas.yaml`](src/main/resourc
 | Package | Content | Phase |
 |---|---|---|
 | `config` | `AppConfig` (environment variables), `CinemaCatalogLoader` (`cinemas.yaml`), `GenreRulesLoader` (`genre-rules.yaml`) | 1, 2, 4 |
-| `api` | HTTP routes (`/health`, later `/api/...`) and JSON setup | 1, 5 |
+| `api` | HTTP routes (`/health`, `/api/...`), query parameter parsing, the JSON shapes (DTOs) and JSON setup | 1, 5 |
 | `domain` | `Cinema`, `Showtime`, `Version`/`VersionKind`, `SourceResult`/`CinemaOutcome`, `CinemaCatalog` | 2, 4 |
 | `sources` | `SourceAdapter` contract, the polite HTTP client (rate limit, retries, robots rules), plus one package per source: `yorck`, `cinestar`, `uci`, `cinemaxx`, `berlinde` | 2–3 |
 | `service` | `mergeSources` (chain first, berlin.de fallback), `Refresher` (fetch plan), `RefreshService` (snapshot, cooldown), daily schedule, `ShowtimeSearch` (query, time window, area, film search, genre filter) | 2–4 |

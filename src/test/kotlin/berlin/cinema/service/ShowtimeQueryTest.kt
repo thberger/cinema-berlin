@@ -29,6 +29,14 @@ class ShowtimeQueryTest {
     }
 
     @Test
+    fun `the window's ends are whole minutes, rounded inwards`() {
+        val oddSecond = Instant.parse("2026-11-28T18:00:07.986Z")
+
+        assertEquals(TimeWindow(saturday, from = at(saturday, 19, 16), until = at(saturday, 21, 0)), ShowtimeQuery().window(oddSecond))
+        assertEquals(at(saturday, 19, 1), ShowtimeQuery(minLead = Duration.ZERO).window(oddSecond).from)
+    }
+
+    @Test
     fun `the typical question - no lead, until 22 30`() {
         val window = ShowtimeQuery(minLead = Duration.ZERO, until = LocalTime(22, 30)).window(evening)
 

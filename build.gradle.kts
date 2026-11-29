@@ -49,7 +49,7 @@ dependencies {
     // Lets Kotlin see which jsoup methods may return null (e.g. selectFirst(): Element?). Compile time only.
     compileOnly(libs.jspecify)
     testCompileOnly(libs.jspecify)
-    implementation(libs.kotaml)
+    implementation(libs.kaml)
 
     implementation(libs.logback.classic)
     implementation(libs.logstash.logback.encoder)
@@ -67,6 +67,10 @@ dependencies {
 
 tasks.test {
     useJUnitPlatform()
+    // ClasspathTest checks the production classpath (what the Docker image ships in lib/) for classes that
+    // exist in two jars: with `-cp lib/*` their order is up to the file system. Lazy, for the configuration cache.
+    val runtime = files(configurations.runtimeClasspath)
+    jvmArgumentProviders += CommandLineArgumentProvider { listOf("-Dcinema.runtimeClasspath=${runtime.asPath}") }
 }
 
 // Downloads every jar the main build needs, without compiling anything. The Dockerfile runs it in a

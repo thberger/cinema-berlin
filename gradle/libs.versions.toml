@@ -7,8 +7,10 @@ kotlinx-coroutines = "1.11.0"
 kotlinx-datetime = "0.8.0"
 mcp = "0.16.0"                 # pin exactly: every minor release of the SDK has breaking changes
 jsoup = "1.24.1"
+kaml = "0.79.0"                # YAML for kotlinx.serialization. Must stay the version Ktor itself pulls in
+                               # (ktor-server-routing-openapi): a second copy of the package, such as the kotaml
+                               # fork, crashed the first Railway deploy. ClasspathTest guards against that.
 jspecify = "1.0.1"             # jsoup's nullability annotations (jsoup declares them "provided")
-kotaml = "0.113.0"            # maintained fork of the archived kaml (YAML for kotlinx.serialization)
 logback = "1.5.38"             # 1.6.x is newer, but logstash-logback-encoder 9.0 is built against 1.5.x
 logstash-encoder = "9.0"
 junit = "6.1.3"
@@ -42,7 +44,7 @@ mcp-kotlin-server = { module = "io.modelcontextprotocol:kotlin-sdk-server", vers
 mcp-kotlin-client = { module = "io.modelcontextprotocol:kotlin-sdk-client", version.ref = "mcp" }
 jsoup = { module = "org.jsoup:jsoup", version.ref = "jsoup" }
 jspecify = { module = "org.jspecify:jspecify", version.ref = "jspecify" }
-kotaml = { module = "io.heapy.kotaml:kotaml", version.ref = "kotaml" }
+kaml = { module = "com.charleskorn.kaml:kaml", version.ref = "kaml" }
 
 logback-classic = { module = "ch.qos.logback:logback-classic", version.ref = "logback" }
 logstash-logback-encoder = { module = "net.logstash.logback:logstash-logback-encoder", version.ref = "logstash-encoder" }

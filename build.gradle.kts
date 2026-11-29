@@ -1,6 +1,7 @@
 plugins {
     alias(libs.plugins.kotlin.jvm)
     alias(libs.plugins.kotlin.serialization)
+    alias(libs.plugins.kover)
     application
 }
 
@@ -75,4 +76,13 @@ tasks.register<JavaExec>("runDemo") {
     description = "Runs the app on http://localhost:8080 with demo data instead of the cinema sites."
     classpath = sourceSets["test"].runtimeClasspath
     mainClass = "berlin.cinema.dev.DemoServerKt"
+}
+
+// Fetches every source live once and prints a summary (src/test/kotlin/berlin/cinema/dev/SmokeCheck.kt).
+// Manual only: `./gradlew smoke`, or `./gradlew smoke --args=--details` to include the film pages.
+tasks.register<JavaExec>("smoke") {
+    group = "verification"
+    description = "Fetches all cinema sources live once and prints what came back. Never part of the test suite."
+    classpath = sourceSets["test"].runtimeClasspath
+    mainClass = "berlin.cinema.dev.SmokeCheckKt"
 }

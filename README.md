@@ -3,7 +3,7 @@
 A Kotlin + Ktor service that collects today's showtimes from Berlin cinemas and serves them as a REST API, a small web UI and a remote MCP server for Claude.
 The full brief is in [`kino-berlin-startprompt-en.md`](kino-berlin-startprompt-en.md), and the source research is in [`docs/sources.md`](docs/sources.md).
 
-**Status:** Phase 8 (OAuth). The service fetches all five sources at startup and every day at 14:00 Berlin time, keeps the merged program for today and tomorrow in memory, and serves it as a JSON API under `/api`, as a web page at `/` and as a remote MCP server at `/mcp`, which is protected with OAuth 2.1 via WorkOS AuthKit. The REST API and the page are open and read-only. Deployment to Railway follows in Phase 10.
+**Status:** Phase 9 (tests). The service fetches all five sources at startup and every day at 14:00 Berlin time, keeps the merged program for today and tomorrow in memory, and serves it as a JSON API under `/api`, as a web page at `/` and as a remote MCP server at `/mcp`, which is protected with OAuth 2.1 via WorkOS AuthKit. The REST API and the page are open and read-only. Deployment to Railway follows in Phase 10.
 
 ## Run locally
 
@@ -146,6 +146,33 @@ One query (`ShowtimeQuery`) serves the REST API, the web UI and MCP. Every part 
 - only berlin.de's single genre is known and it is a related one (*Thriller*, *Mystery*).
 
 Each result also lists the excluded titles with their reason, the cinemas in the area without current data, the berlin.de fallbacks, and the time of the data.
+
+## Tests
+
+`./gradlew test` runs the whole suite (about 370 tests, under a minute). No test touches the network: the adapters read saved responses from `src/test/resources/fixtures/<source>/`, the refresh runs on fake sources, and the OAuth tests sign tokens with a key made at test time.
+
+| What | Where |
+|---|---|
+| Parsers on saved responses, per source | `sources/<source>/*ParserTest`, `*AdapterTest`, `service/AllSourcesFixtureTest` |
+| Stale data detected, per source | e.g. `BerlinDeAdapterTest` (no program block, program ends early, past date), `YorckCoverageTest`, `UciCoverageTest`, `CineStarParserTest`, `CinemaxxAdapterTest` |
+| Version normalisation | `domain/VersionTest` and one versions test per source |
+| Horror filter, time window and lead time | `service/GenreFilterTest`, `ShowtimeQueryTest`, `ShowtimeSearchTest` |
+| Polite HTTP client (rate limit, retries, robots rules, body limit) | `sources/PoliteHttpClientTest` |
+| REST API, including gaps, missing days and reason codes in JSON | `api/ApiRoutesTest`, `ApiNotesTest`, `ShowtimeParamsTest` |
+| Web UI served at `/`; every parameter *and every value* the page sends is accepted by the API | `api/WebUiTest` |
+| MCP with the SDK's own client; the tools' text | `mcp/McpEndpointTest`, `CinemaToolsTest` |
+| OAuth: 401 and metadata, token checks, allowlist and 403 | `auth/McpAuthTest` |
+| The production wiring starts without network access | `ProductionWiringTest` |
+
+**Coverage:** `./gradlew koverHtmlReport` writes `build/reports/kover/html/index.html`. At Phase 9: 98 % of lines. What isn't covered is mostly generated serializer code and the production entry points that only run live.
+
+**Smoke check (manual, live):** fetches every source once, as a refresh does, and prints a summary per source and per day. Exit code 1 if a source is stale or unreachable.
+
+```bash
+./gradlew smoke
+```
+
+That fetches only the program pages, about 40 requests. `./gradlew smoke --args=--details` also fetches the film pages that supply genres (up to about 250 requests), so use it sparingly. Set `SOURCE_CONTACT` as for the service.
 
 ## Package layout (`src/main/kotlin/berlin/cinema/`)
 

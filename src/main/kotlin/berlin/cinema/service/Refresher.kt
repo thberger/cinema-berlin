@@ -28,16 +28,22 @@ class Sources(val chains: List<SourceAdapter>, val berlinDe: SourceAdapter) {
     }
 
     companion object {
-        /** The real adapters on the shared [http] client. */
-        fun production(http: HttpClient, catalog: CinemaCatalog, clock: Clock = Clock.System) = Sources(
-            chains = listOf(
-                YorckAdapter(http, clock, catalog = catalog),
-                CineStarAdapter(http, clock),
-                UciAdapter(http, clock),
-                CinemaxxAdapter(http, clock),
-            ),
-            berlinDe = BerlinDeAdapter(http, clock),
-        )
+        /**
+         * The real adapters on the shared [http] client.
+         *
+         * @param withFilmDetails also fetch the film pages that only supply genres (Yorck's details,
+         *   berlin.de's film pages). The service always does; the smoke check skips them by default
+         *   to stay at about 40 requests.
+         */
+        fun production(http: HttpClient, catalog: CinemaCatalog, clock: Clock = Clock.System, withFilmDetails: Boolean = true): Sources {
+            // Named arguments make "0 detail requests" readable at the call site.
+            val yorck = if (withFilmDetails) YorckAdapter(http, clock, catalog = catalog) else YorckAdapter(http, clock, maxDetailRequestsPerFetch = 0, catalog = catalog)
+            val berlinDe = if (withFilmDetails) BerlinDeAdapter(http, clock) else BerlinDeAdapter(http, clock, maxFilmPagesPerFetch = 0)
+            return Sources(
+                chains = listOf(yorck, CineStarAdapter(http, clock), UciAdapter(http, clock), CinemaxxAdapter(http, clock)),
+                berlinDe = berlinDe,
+            )
+        }
     }
 }
 

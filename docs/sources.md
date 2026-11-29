@@ -145,6 +145,7 @@ HTTP client rules (all learned from tonight's responses):
 - **Thin berlin.de programs:** check Filmkunst 66 (1 showtime), KLICK (5) and Babylon Mitte against the cinemas' own sites.
 - **First live refresh (2026-11-29 13:14, Phase 3):** 202 s, 555 showtimes today and 436 tomorrow. Yorck, CineStar and UCI current; CinemaxX 401 (token change, fixed the same day, see cinemaxx.md), served from berlin.de meanwhile. berlin.de lists Filmkunst 66 only for today, so tomorrow it is stale. The berlin.de film-page limit (40 per refresh) left 86 films without genres on the cold start; the owner then raised it to 150, so a cold start gets every genre in one refresh.
 - **Second live refresh (2026-11-29 19:52, Phase 5, limit 150):** 311 s, 341 showtimes today (from 19:52) and 433 tomorrow. All four chains current, berlin.de partial (only Filmkunst 66 stale for tomorrow), no fallbacks needed. Genre filter on tomorrow's 103 films: 6 excluded as horror (by Yorck/UCI/CinemaxX/berlin.de genres, e.g. *Hokum* via UCI "Horrorfilm"), 18 unclear: 16 without any genre (sneaks, event series, festival slots) and 2 with only berlin.de's "Thriller".
+- **Smoke check (2026-11-29 20:39, Phase 9, program pages only):** 58 s, all four chains current, berlin.de partial (only Filmkunst 66 stale for tomorrow again); 297 showtimes for the rest of today at all 48 cinemas, 433 for tomorrow at 47.
 - **Arsenal's house number:** berlin.de has Gerichtstr. 53, while 35 is commonly given. The answer could move it across the 146 m ring margin.
 
 ## 10. Fixture inventory (main files)

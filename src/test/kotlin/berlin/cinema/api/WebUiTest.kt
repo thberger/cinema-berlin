@@ -6,6 +6,7 @@ import berlin.cinema.testsupport.fakeSources
 import berlin.cinema.testsupport.testCatalog
 import io.ktor.client.request.get
 import io.ktor.client.request.header
+import io.ktor.client.request.parameter
 import io.ktor.client.statement.bodyAsText
 import io.ktor.client.statement.readRawBytes
 import io.ktor.http.ContentType
@@ -49,6 +50,28 @@ class WebUiTest {
         val names = Regex(""""([^"]+)"""").findAll(assertNotNull(declared, "app.js declares PARAMS")).map { it.groupValues[1] }.toSet()
 
         assertEquals(ShowtimeParams.ALL, names)
+    }
+
+    @Test
+    fun `every value the page's controls can send is accepted by the API`() = testApplication {
+        application { module(config, testCatalog, fakeSources()) }
+
+        // The values of every <select> in the page, plus what the checkbox and the search field send,
+        // plus every district the page adds to the area list from /api/cinemas.
+        val page = client.get("/").bodyAsText()
+        val fromSelects = Regex("""<select name="(\w+)">(.*?)</select>""", RegexOption.DOT_MATCHES_ALL).findAll(page).flatMap { select ->
+            Regex("""value="([^"]+)"""").findAll(select.groupValues[2]).map { select.groupValues[1] to it.groupValues[1] }
+        }.toList()
+        val cinemas = AppJson.decodeFromString(CinemasResponse.serializer(), client.get("/api/cinemas").bodyAsText())
+        val districts = cinemas.districts.flatMap { listOf(it.name) + it.ortsteile }.map { "area" to it }
+        val sent = fromSelects + districts + listOf("excludeGenres" to "none", "film" to "Nosferatu")
+        assertTrue(fromSelects.size >= 15, "found the page's select options: $fromSelects")
+
+        for ((name, value) in sent) {
+            // No data in this test, so an accepted query answers 503; a rejected one would be 400.
+            val status = client.get("/api/showtimes") { parameter(name, value) }.status
+            assertEquals(HttpStatusCode.ServiceUnavailable, status, "$name=$value")
+        }
     }
 
     @Test

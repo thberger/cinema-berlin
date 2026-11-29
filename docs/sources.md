@@ -97,6 +97,8 @@ Not seen anywhere tonight: `engl. OF`, `OmdeU`, `70mm`.
 
 Match genres case-insensitively by substring (`horror`, so `Horrorfilm` also matches). berlin.de-only films are where the **override list** (title → always or never exclude) and the "unclear" flag matter most. Optionally enrich berlin.de films with genres from a chain source that shows the same title (normalised title match).
 
+**Implemented in Phase 4** (`service/GenreFilter.kt`, rules in `src/main/resources/genre-rules.yaml`): the genres of a title are the union over all sources and days of the snapshot, keyed by the normalised title without a trailing year. A berlin.de film that a chain also shows therefore gets the chain's secondary genres. Unclear cases stay in the result with a reason: no genre from any source, the title mentions the term, or berlin.de's single genre is a related one (`thriller`, `mystery`).
+
 ## 7. Cinema master data and deduplication
 
 - Master data: [`docs/research/cinemas.draft.yaml`](research/cinemas.draft.yaml) (table and notes in [`cinemas-masterdata.md`](research/cinemas-masterdata.md)). **48 cinemas: 41 inside the ring, 7 outside.** All berlin.de IDs are verified. The previously unknown IDs are **Babylon Kreuzberg 30158** and **Capitol Dahlem 30168**. The seven extra cinemas inside the ring (Cineplex Neukölln, Zeughauskino, Il Kino, Filmrauschpalast, Planetarium, Königstadt, Z-inema) were added at the owner's request.

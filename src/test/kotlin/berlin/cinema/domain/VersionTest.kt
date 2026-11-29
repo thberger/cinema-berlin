@@ -35,4 +35,16 @@ class VersionTest {
         assertEquals(listOf("DF", "OmU", "OmeU", "OV", "DFmeU", "Dub (Ukrainisch)", "?"),
             listOf(Version.DF, Version.OmU, Version.OmeU, Version.OV, Version.DFmeU, Version.Dub("Ukrainisch"), Version.Unknown("x")).map { it.label })
     }
+
+    @Test
+    fun `version kinds parse from labels and source spellings, and every dub or unknown marker has one kind`() {
+        assertEquals(VersionKind.OMU, VersionKind.parse("omu"))
+        assertEquals(VersionKind.OMEU, VersionKind.parse("OmenglU"))
+        assertEquals(VersionKind.DUB, VersionKind.parse("dub"))
+        assertEquals(VersionKind.UNKNOWN, VersionKind.parse(" Unknown "))
+        assertNull(VersionKind.parse("3D"))
+
+        assertEquals(VersionKind.DUB, Version.Dub("Ukrainisch").kind)
+        assertEquals(VersionKind.UNKNOWN, Version.Unknown("OmU,SV").kind)
+    }
 }

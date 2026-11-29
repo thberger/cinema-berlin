@@ -1,0 +1,21 @@
+# Hand-maintained corrections for the genre filter (excludeGenres; the default excludes horror).
+#
+# Each top-level key is a genre term, matched like the filter does: case-insensitive, as part of a
+# genre name ("horror" also catches "Horrorfilm", "Horrorkomödie" and "Thriller, Horror").
+#
+#   synonyms  further words that count as this genre when a source names one ("Gruselfilm").
+#   related   genres that often hide this one. berlin.de names only one genre per film, so a horror
+#             film there may just say "Thriller". If berlin.de is the only source for a film and its
+#             genre is a related one, the film stays in the result but is flagged as unclear.
+#   always    titles that are always left out when this genre is excluded, whatever the sources say.
+#   never     titles that are never left out for this genre, even if a source lists it.
+#
+# Titles are compared after normalisation: case, accents, punctuation and a trailing year like
+# "(1925)" don't matter, but otherwise the whole title must match. The easiest way to fill these
+# lists is to copy titles from the "unclear" or "excluded" lists of a search result.
+# Changes take effect on the next deploy; a title in both lists, or a misspelt key, stops the start.
+horror:
+  synonyms: [grusel, slasher, splatter]
+  related: [thriller, mystery]
+  always: []
+  never: []

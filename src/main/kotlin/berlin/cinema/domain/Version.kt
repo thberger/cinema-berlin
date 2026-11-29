@@ -63,3 +63,37 @@ sealed interface Version {
             }
     }
 }
+
+/**
+ * The kind of a [Version], without the details of [Version.Dub] and [Version.Unknown]. Filters
+ * select versions by kind: "OmU and OV only" has to match every dub language and every raw marker
+ * without listing them.
+ */
+enum class VersionKind(val label: String) {
+    DF("DF"),
+    OMU("OmU"),
+    OMEU("OmeU"),
+    OV("OV"),
+    DFMEU("DFmeU"),
+    DUB("Dub"),
+    UNKNOWN("Unknown");
+
+    companion object {
+        /** Accepts the labels and the spellings the sources use ("OmenglU", "dfmenglu"), ignoring case. */
+        fun parse(token: String): VersionKind? =
+            Version.fromCommonToken(token)?.kind
+                ?: entries.firstOrNull { it.label.equals(token.trim(), ignoreCase = true) }
+    }
+}
+
+/** An extension property: [Version] stays a plain sealed hierarchy, and the mapping sits next to [VersionKind]. */
+val Version.kind: VersionKind
+    get() = when (this) {
+        Version.DF -> VersionKind.DF
+        Version.OmU -> VersionKind.OMU
+        Version.OmeU -> VersionKind.OMEU
+        Version.OV -> VersionKind.OV
+        Version.DFmeU -> VersionKind.DFMEU
+        is Version.Dub -> VersionKind.DUB
+        is Version.Unknown -> VersionKind.UNKNOWN
+    }

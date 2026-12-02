@@ -21,7 +21,9 @@ import berlin.cinema.service.RefreshService
 import berlin.cinema.service.RefreshTrigger
 import berlin.cinema.service.Refresher
 import berlin.cinema.service.ShowtimeSearch
+import berlin.cinema.service.SnapshotStore
 import berlin.cinema.service.Sources
+import berlin.cinema.service.lastDailyRun
 import berlin.cinema.service.launchDailyRefresh
 import berlin.cinema.sources.PoliteHttpConfig
 import berlin.cinema.sources.politeHttpClient
@@ -46,6 +48,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import org.slf4j.event.Level
+import java.nio.file.Path
 import kotlin.time.Clock
 
 /**
@@ -114,9 +117,12 @@ fun Application.module(
     // SupervisorJob: one failed coroutine doesn't cancel its siblings. Dispatchers.Default, because
     // parsing pages is CPU work that shouldn't run on Netty's request threads.
     val refreshScope = CoroutineScope(coroutineContext + SupervisorJob(coroutineContext.job) + Dispatchers.Default + CoroutineName("refresh"))
-    val refresh = RefreshService(Refresher(sources, catalog)::fetch, catalog, clock, refreshScope, config.refreshCooldown)
-    if (config.refreshOnStartup) {
-        // The cache is in memory, so after a restart it is empty until the first refresh.
+    val store = config.dataDir?.let { SnapshotStore(Path.of(it)) }
+    if (store == null) log.info("No DATA_DIR and no Railway volume: the showtimes are kept in memory only")
+    val refresh = RefreshService(Refresher(sources, catalog)::fetch, catalog, clock, refreshScope, config.refreshCooldown, store)
+    // With saved showtimes that are still current, a restart costs the sources nothing.
+    val isCurrent = refresh.restore(lastPlannedRun = lastDailyRun(clock.now(), config.refreshAt))
+    if (config.refreshOnStartup && !isCurrent) {
         refreshScope.launch { refresh.refresh(RefreshTrigger.STARTUP) }
     }
     refreshScope.launchDailyRefresh(refresh, config.refreshAt, clock)

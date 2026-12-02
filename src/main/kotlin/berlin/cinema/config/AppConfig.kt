@@ -23,6 +23,8 @@ data class AppConfig(
     val refreshOnStartup: Boolean = true,
     /** How `/mcp` is protected; see [McpAuthConfig]. */
     val mcpAuth: McpAuthConfig = McpAuthConfig.NotConfigured,
+    /** Where the showtimes are saved, so they survive a restart. `null`: in memory only. */
+    val dataDir: String? = null,
     /** How the web page and the REST API are protected; its secrets stay out of `toString`. */
     val webAuth: WebAuthConfig = WebAuthConfig.Open,
 ) {
@@ -84,6 +86,8 @@ data class AppConfig(
                 refreshCooldown = cooldown,
                 refreshOnStartup = refreshOnStartup,
                 mcpAuth = mcpAuthFrom(env),
+                // Railway sets the second one by itself when the service has a volume.
+                dataDir = env.nonBlank("DATA_DIR") ?: env.nonBlank("RAILWAY_VOLUME_MOUNT_PATH"),
                 webAuth = webAuthFrom(env),
             )
         }

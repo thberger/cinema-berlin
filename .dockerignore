@@ -7,3 +7,4 @@
 !build.gradle.kts
 !gradle.properties
 !src/main/
+!docker-entrypoint.sh

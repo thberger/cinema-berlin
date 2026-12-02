@@ -3,7 +3,7 @@
 A Kotlin + Ktor service that collects today's showtimes from Berlin cinemas and serves them as a REST API, a small web UI and a remote MCP server for Claude.
 The full brief is in [`kino-berlin-startprompt-en.md`](kino-berlin-startprompt-en.md), and the source research is in [`docs/sources.md`](docs/sources.md).
 
-**Status:** all ten phases of the brief are built. The service fetches all five sources at startup and every day at 14:00 Berlin time, keeps the merged program for today and tomorrow in memory, and serves it as a JSON API under `/api`, as a web page at `/` and as a remote MCP server at `/mcp`, protected with OAuth 2.1 via WorkOS AuthKit. It deploys to Railway from the `Dockerfile`. The page and the REST API need a WorkOS sign-in once `WORKOS_CLIENT_ID` is set, or a shared password with `WEB_PASSWORD`; with neither they are open.
+**Status:** all ten phases of the brief are built. The service fetches all five sources at startup and every day at 14:00 Berlin time, keeps the merged program for today and tomorrow (in memory, and on disk if it has a data folder), and serves it as a JSON API under `/api`, as a web page at `/` and as a remote MCP server at `/mcp`, protected with OAuth 2.1 via WorkOS AuthKit. It deploys to Railway from the `Dockerfile`. The page and the REST API need a WorkOS sign-in once `WORKOS_CLIENT_ID` is set, or a shared password with `WEB_PASSWORD`; with neither they are open.
 
 ## Architecture
 
@@ -72,6 +72,7 @@ With `WEB_PASSWORD=…` in front, the demo has the login too. The demo data cove
 | `WORKOS_CLIENT_ID` | none | The WorkOS client ID (`client_…`). When set, the page and the REST API need a personal WorkOS sign-in. Needs `SESSION_SECRET` and `ALLOWED_USERS` |
 | `SESSION_SECRET` | none | **Secret.** At least 32 random characters (`openssl rand -hex 32`); encrypts and signs the login cookie. Changing it logs everyone out |
 | `WEB_PASSWORD` | none | **Secret.** One shared password (at least 12 characters) for the page and the REST API. Only used while `WORKOS_CLIENT_ID` is not set |
+| `DATA_DIR` | Railway's volume, otherwise none | Folder in which the showtimes are saved, so they survive a restart. Without it they are kept in memory only |
 | `MCP_AUTH` | `workos` | `workos`: `/mcp` needs a WorkOS AuthKit token (see below). `none`: `/mcp` is open, for local development only |
 | `WORKOS_AUTHKIT_DOMAIN` | none | The AuthKit domain from the WorkOS dashboard, e.g. `youthful-ginger-43.authkit.app`. Without it (and without `MCP_AUTH=none`), `/mcp` is switched off and answers `503`, never open by accident |
 | `ALLOWED_USERS` | none | Required with `WORKOS_CLIENT_ID` or `WORKOS_AUTHKIT_DOMAIN`. Who may use the page, the REST API and `/mcp`: WorkOS user IDs (`user_…`) and e-mail addresses, comma-separated, or `*` for everyone who can sign in. The service doesn't start without it, because anyone who can create an AuthKit account gets a valid token |
@@ -104,7 +105,11 @@ The public domain comes first, because `PUBLIC_BASE_URL`, the WorkOS Resource In
 
 ### Good to know
 
-- **Every deploy or restart fetches every source again** (about 230 requests and six minutes; meanwhile the page says there is no data yet), because the cache lives in memory. Set *Settings → Source → Watch Paths* to `src/main/**`, `build.gradle.kts`, `settings.gradle.kts`, `gradle/**` and `Dockerfile`, so that changes to the README, docs or tests don't redeploy.
+- **Attach a volume, so a restart keeps the showtimes.** Right-click the service on the project canvas, *Attach volume*, mount path `/data`; or `railway volume add --mount-path /data`. Railway tells the service where it is. The container starts as root only to hand the folder to the user `app`, and the app itself runs as `app`.
+  - After a restart the service uses the saved showtimes and fetches nothing, if they are from the latest 14:00 run or newer.
+  - Without a volume, every deploy or restart fetches every source again (about 230 requests, six minutes). In the evening that can lose the rest of the day: on Wednesday 2026-12-02, berlin.de had already dropped the current day.
+  - A volume is billed by the space used (here well under 1 MB), and a redeploy has a few seconds of downtime.
+- **Watch paths:** set *Settings → Source → Watch Paths* to `src/main/**`, `build.gradle.kts`, `settings.gradle.kts`, `gradle/**`, `docker-entrypoint.sh` and `Dockerfile`, so that changes to the README, docs or tests don't redeploy.
 - **One replica.** Each instance would fetch the sources on its own and keep its own snapshot and cooldown.
 - **Memory:** the JVM uses 75 % of the container's limit as heap; 512 MB is enough. An `OutOfMemoryError` ends the process, and the default restart policy (*On Failure*) starts it again.
 - **Logs** are JSON lines with the request ID (`callId`) of each request.

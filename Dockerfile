@@ -29,7 +29,8 @@ WORKDIR /app
 # Dependencies first (they rarely change, so this layer is reused), then the small app jar.
 COPY --from=build /out/deps/ /app/lib/
 COPY --from=build /out/app/ /app/lib/
-USER app
+COPY docker-entrypoint.sh /app/
+# No USER line: the script starts the app as "app", and only needs root to hand it Railway's volume.
 
 # Structured logs: Railway shows each JSON line with its fields. Override with LOG_FORMAT=plain.
 ENV LOG_FORMAT=json
@@ -39,4 +40,4 @@ EXPOSE 8080
 # Exec form, so SIGTERM on a redeploy reaches the JVM and Ktor shuts down cleanly.
 # The heap follows the container's memory limit; an OutOfMemoryError ends the process, so Railway restarts it.
 # The java launcher expands the lib/* wildcard itself.
-ENTRYPOINT ["java", "-XX:MaxRAMPercentage=75", "-XX:+ExitOnOutOfMemoryError", "-cp", "/app/lib/*", "berlin.cinema.ApplicationKt"]
+ENTRYPOINT ["/app/docker-entrypoint.sh", "java", "-XX:MaxRAMPercentage=75", "-XX:+ExitOnOutOfMemoryError", "-cp", "/app/lib/*", "berlin.cinema.ApplicationKt"]

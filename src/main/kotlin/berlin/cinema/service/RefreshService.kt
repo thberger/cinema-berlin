@@ -44,6 +44,7 @@ sealed interface RefreshRequest {
  * @param scope where on-demand refreshes run; it outlives the request that asked for one.
  * @param cooldown an on-demand request within this time after the last refresh started is ignored,
  *   because the API has no auth and each refresh costs the sources ~40 requests.
+ * @param store where the snapshot survives a restart; null keeps it in memory only.
  */
 class RefreshService(
     private val fetchAll: suspend (List<LocalDate>) -> List<SourceResult>,
@@ -51,6 +52,7 @@ class RefreshService(
     private val clock: Clock,
     private val scope: CoroutineScope,
     private val cooldown: Duration = 15.minutes,
+    private val store: SnapshotStore? = null,
 ) {
     private val log = LoggerFactory.getLogger(RefreshService::class.java)
 
@@ -67,6 +69,25 @@ class RefreshService(
     private var lastStartedAt: Instant? = null
 
     val isRefreshing: Boolean get() = running.isLocked
+
+    /**
+     * Takes over the snapshot saved before a restart, if there is one. Called once, before anything
+     * refreshes. Returns true if it is as good as what a service without the restart would have, so no
+     * startup refresh is needed: it dates from the last planned run or later, and a source delivered.
+     *
+     * Not refreshing then is the point. Late in the day the sites list less than at 14:00 (on
+     * 2026-12-02, a Wednesday, berlin.de had dropped the whole day by the evening), and a refresh
+     * replaces the snapshot as a whole.
+     */
+    fun restore(lastPlannedRun: Instant): Boolean {
+        val saved = store?.load() ?: return false
+        current.value = saved
+        lastStartedAt = saved.startedAt
+        val isCurrent = saved.startedAt >= lastPlannedRun &&
+            saved.sources.values.any { it.state == SourceStatus.State.CURRENT || it.state == SourceStatus.State.PARTIAL }
+        log.info("Restored the showtimes fetched at {}: {}", saved.finishedAt, if (isCurrent) "still current" else "outdated, refreshing")
+        return isCurrent
+    }
 
     /**
      * Refreshes now and returns the new snapshot, or returns null at once if a refresh is already
@@ -120,6 +141,7 @@ class RefreshService(
             val results = fetchAll(dates)
             val snapshot = buildSnapshot(trigger, startedAt, clock.now(), dates, catalog.cinemas, results, previous = current.value)
             current.value = snapshot
+            store?.save(snapshot)
             logSummary(snapshot)
             snapshot
         } catch (e: CancellationException) {

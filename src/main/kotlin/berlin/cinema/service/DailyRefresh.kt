@@ -11,6 +11,7 @@ import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalTime
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.atTime
+import kotlinx.datetime.minus
 import kotlinx.datetime.plus
 import kotlinx.datetime.toInstant
 import kotlinx.datetime.toLocalDateTime
@@ -25,6 +26,13 @@ fun nextDailyRun(after: Instant, at: LocalTime, zone: TimeZone = BerlinZone): In
     val today = after.toLocalDateTime(zone).date
     val todayAt = today.atTime(at).toInstant(zone)
     return if (todayAt > after) todayAt else today.plus(1, DateTimeUnit.DAY).atTime(at).toInstant(zone)
+}
+
+/** The latest moment up to and including [now] at which the wall clock in [zone] showed [at]. */
+fun lastDailyRun(now: Instant, at: LocalTime, zone: TimeZone = BerlinZone): Instant {
+    val today = now.toLocalDateTime(zone).date
+    val todayAt = today.atTime(at).toInstant(zone)
+    return if (todayAt <= now) todayAt else today.minus(1, DateTimeUnit.DAY).atTime(at).toInstant(zone)
 }
 
 /**

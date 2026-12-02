@@ -12,9 +12,9 @@ import io.ktor.server.application.Application
 import io.ktor.server.application.createRouteScopedPlugin
 import io.ktor.server.application.install
 import io.ktor.server.application.log
-import io.ktor.server.auth.Authentication
 import io.ktor.server.auth.AuthenticationChecked
 import io.ktor.server.auth.authenticate
+import io.ktor.server.auth.authentication
 import io.ktor.server.auth.jwt.JWTPrincipal
 import io.ktor.server.auth.jwt.jwt
 import io.ktor.server.auth.principal
@@ -109,7 +109,8 @@ fun Application.installMcp(config: AppConfig, jwks: (McpAuthConfig.WorkOs) -> Jw
 private fun metadataUrl(config: AppConfig): String = "${config.publicBaseUrl}/.well-known/oauth-protected-resource/mcp"
 
 private fun Application.installWorkOsAuthentication(auth: McpAuthConfig.WorkOs, resource: String, metadataUrl: String, jwks: JwkProvider) {
-    install(Authentication) {
+    // Not `install(Authentication)`: the web login may have installed the plugin, and a second install fails.
+    authentication {
         jwt(MCP_AUTH) {
             // Signature (key by the token's `kid`), `iss`, `aud`, `exp`: all checked by java-jwt.
             verifier(jwks, auth.issuer) {

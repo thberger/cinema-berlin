@@ -23,15 +23,9 @@ data class AppConfig(
     val refreshOnStartup: Boolean = true,
     /** How `/mcp` is protected; see [McpAuthConfig]. */
     val mcpAuth: McpAuthConfig = McpAuthConfig.NotConfigured,
-    /**
-     * The password for the web page and the REST API. `null`: both are open, as before. A secret:
-     * it lives only in the environment (Railway variables), never in the repo, and is never logged.
-     */
-    val webPassword: String? = null,
+    /** How the web page and the REST API are protected; its secrets stay out of `toString`. */
+    val webAuth: WebAuthConfig = WebAuthConfig.Open,
 ) {
-    /** `toString` of a data class would print the password; this one hides it. */
-    override fun toString(): String =
-        "AppConfig(port=$port, publicBaseUrl=$publicBaseUrl, mcpAuth=$mcpAuth, webPassword=${if (webPassword == null) "none" else "***"})"
 
     /**
      * The MCP server's URL: the OAuth resource identifier, the `aud` of its tokens, the Resource
@@ -42,6 +36,7 @@ data class AppConfig(
     companion object {
         const val DEFAULT_PORT = 8080
         const val MIN_PASSWORD_LENGTH = 12
+        const val MIN_SECRET_LENGTH = 32
         val DEFAULT_REFRESH_AT = LocalTime(14, 0)
         val DEFAULT_REFRESH_COOLDOWN = 15.minutes
 
@@ -89,11 +84,7 @@ data class AppConfig(
                 refreshCooldown = cooldown,
                 refreshOnStartup = refreshOnStartup,
                 mcpAuth = mcpAuthFrom(env),
-                webPassword = env.nonBlank("WEB_PASSWORD")?.also {
-                    require(it.length >= MIN_PASSWORD_LENGTH) {
-                        "WEB_PASSWORD must have at least $MIN_PASSWORD_LENGTH characters, because the page is on the public internet"
-                    }
-                },
+                webAuth = webAuthFrom(env),
             )
         }
 
@@ -113,16 +104,33 @@ data class AppConfig(
                 "WORKOS_AUTHKIT_DOMAIN must be a host name like youthful-ginger-43.authkit.app, but was '$domain'"
             }
 
+            return McpAuthConfig.WorkOs(domain, allowedUsersFrom(env, neededBy = "WORKOS_AUTHKIT_DOMAIN"))
+        }
+
+        /** WorkOS wins over the password, so the password can stay set while WorkOS is being set up. */
+        private fun webAuthFrom(env: Map<String, String>): WebAuthConfig {
+            val password = env.nonBlank("WEB_PASSWORD")?.also {
+                require(it.length >= MIN_PASSWORD_LENGTH) {
+                    "WEB_PASSWORD must have at least $MIN_PASSWORD_LENGTH characters, because the page is on the public internet"
+                }
+            }
+            val clientId = env.nonBlank("WORKOS_CLIENT_ID")
+                ?: return password?.let { WebAuthConfig.Password(it) } ?: WebAuthConfig.Open
+            val secret = env.nonBlank("SESSION_SECRET")
+            require(secret != null && secret.length >= MIN_SECRET_LENGTH) {
+                "SESSION_SECRET must be set when WORKOS_CLIENT_ID is, with at least $MIN_SECRET_LENGTH random characters (openssl rand -hex 32)"
+            }
+            return WebAuthConfig.WorkOs(clientId, secret, allowedUsersFrom(env, neededBy = "WORKOS_CLIENT_ID"))
+        }
+
+        /** One list for both the web login and `/mcp`. Required, so nobody lets everyone in by forgetting it. */
+        private fun allowedUsersFrom(env: Map<String, String>, neededBy: String): AllowedUsers {
             val allowed = requireNotNull(env.nonBlank("ALLOWED_USERS")) {
-                "ALLOWED_USERS must be set when WORKOS_AUTHKIT_DOMAIN is: your WorkOS user ID (user_…) or e-mail, " +
-                    "comma-separated, or * to let everyone who can sign in use /mcp"
+                "ALLOWED_USERS must be set when $neededBy is: WorkOS user IDs (user_…) or e-mails, " +
+                    "comma-separated, or * to let in everyone who can sign in"
             }
-            val allowedUsers = if (allowed == "*") {
-                AllowedUsers.Everyone
-            } else {
-                AllowedUsers.Only(allowed.split(',').map { it.trim() }.filter { it.isNotEmpty() }.toSet())
-            }
-            return McpAuthConfig.WorkOs(domain, allowedUsers)
+            if (allowed == "*") return AllowedUsers.Everyone
+            return AllowedUsers.Only(allowed.split(',').map { it.trim() }.filter { it.isNotEmpty() }.toSet())
         }
 
         /**

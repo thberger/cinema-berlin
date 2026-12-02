@@ -6,11 +6,13 @@ import berlin.cinema.api.installCompression
 import berlin.cinema.api.webUi
 import berlin.cinema.auth.installMcp
 import berlin.cinema.auth.webLogin
+import berlin.cinema.auth.workOsHttpClient
 import berlin.cinema.auth.workOsJwks
 import berlin.cinema.config.AppConfig
 import berlin.cinema.config.CinemaCatalogLoader
 import berlin.cinema.config.GenreRulesLoader
 import berlin.cinema.config.McpAuthConfig
+import berlin.cinema.config.WebAuthConfig
 import berlin.cinema.domain.CinemaCatalog
 import berlin.cinema.mcp.CinemaTools
 import berlin.cinema.mcp.mcpEndpoint
@@ -24,6 +26,7 @@ import berlin.cinema.service.launchDailyRefresh
 import berlin.cinema.sources.PoliteHttpConfig
 import berlin.cinema.sources.politeHttpClient
 import com.auth0.jwk.JwkProvider
+import io.ktor.client.HttpClient
 import io.ktor.http.HttpHeaders
 import io.ktor.server.application.Application
 import io.ktor.server.application.ApplicationStopped
@@ -89,6 +92,8 @@ fun Application.module(
     genreRules: GenreRules = GenreRulesLoader.loadDefault(),
     // Where the keys that sign MCP access tokens come from; tests pass their own.
     jwks: (McpAuthConfig.WorkOs) -> JwkProvider = ::workOsJwks,
+    // The client that talks to WorkOS during a web sign-in; tests pass one that answers from memory.
+    workOsHttp: () -> HttpClient = ::workOsHttpClient,
 ): RefreshService {
     install(CallId) {
         // Reuse an incoming X-Request-Id or create one, and echo it back in the response.
@@ -121,15 +126,15 @@ fun Application.module(
 
     routing {
         healthRoutes()
-        webLogin(config.webPassword, secureCookie = config.publicBaseUrl.startsWith("https://"), clock) {
+        webLogin(config, clock, workOsHttp) {
             apiRoutes(refresh, search, catalog, clock, config.refreshAt)
         }
         webUi()
     }
     installMcp(config, jwks) { mcpEndpoint(tools, catalog, config.publicBaseUrl) }
 
-    if (config.webPassword == null && config.publicBaseUrl.startsWith("https://")) {
-        log.warn("The web page and the REST API are open to everyone; set WEB_PASSWORD to require a password")
+    if (config.webAuth == WebAuthConfig.Open && config.publicBaseUrl.startsWith("https://")) {
+        log.warn("The web page and the REST API are open to everyone; set WEB_PASSWORD or WORKOS_CLIENT_ID to require a login")
     }
     log.info("Cinema Berlin started, public base URL {}, daily refresh at {} Berlin time", config.publicBaseUrl, config.refreshAt)
     return refresh

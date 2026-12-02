@@ -55,6 +55,8 @@ fun Route.webUi() {
 /** The page at `/` with its headers, for when a route serves it instead of [webUi] (the web login). */
 suspend fun ApplicationCall.respondIndexPage() {
     val page = requireNotNull(object {}.javaClass.getResource("/web/index.html")) { "web/index.html not found" }.readText()
+        // Only behind a login is there something to log out of.
+        .replace("<!-- logout -->", """<a class="logout" href="/logout">Abmelden</a>""")
     webUiHeaders.forEach { (name, value) -> response.header(name, value) }
     response.header(HttpHeaders.CacheControl, "no-cache")
     respondText(page, ContentType.Text.Html)

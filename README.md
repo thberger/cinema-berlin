@@ -3,7 +3,7 @@
 A Kotlin + Ktor service that collects today's showtimes from Berlin cinemas and serves them as a REST API, a small web UI and a remote MCP server for Claude.
 The full brief is in [`kino-berlin-startprompt-en.md`](kino-berlin-startprompt-en.md), and the source research is in [`docs/sources.md`](docs/sources.md).
 
-**Status:** all ten phases of the brief are built. The service fetches all five sources at startup and every day at 14:00 Berlin time, keeps the merged program for today and tomorrow in memory, and serves it as a JSON API under `/api`, as a web page at `/` and as a remote MCP server at `/mcp`, protected with OAuth 2.1 via WorkOS AuthKit. It deploys to Railway from the `Dockerfile`. The page and the REST API are open unless `WEB_PASSWORD` is set; then they need a simple password login.
+**Status:** all ten phases of the brief are built. The service fetches all five sources at startup and every day at 14:00 Berlin time, keeps the merged program for today and tomorrow in memory, and serves it as a JSON API under `/api`, as a web page at `/` and as a remote MCP server at `/mcp`, protected with OAuth 2.1 via WorkOS AuthKit. It deploys to Railway from the `Dockerfile`. The page and the REST API need a WorkOS sign-in once `WORKOS_CLIENT_ID` is set, or a shared password with `WEB_PASSWORD`; with neither they are open.
 
 ## Architecture
 
@@ -69,12 +69,14 @@ With `WEB_PASSWORD=…` in front, the demo has the login too. The demo data cove
 | `REFRESH_COOLDOWN_MINUTES` | `15` | On-demand refreshes within this time after the last one are ignored |
 | `REFRESH_ON_STARTUP` | `true` | Fetch right after startup (the cache is in memory). Set it to `false` while developing, to spare the sources on every restart |
 
-| `WEB_PASSWORD` | none | **Secret.** When set (at least 12 characters), the page and the REST API need this password: `/login` sets a signed session cookie for 30 days, `/logout` removes it. `/health` and `/mcp` are not affected. Changing it logs everyone out. Without it, page and API are open |
+| `WORKOS_CLIENT_ID` | none | The WorkOS client ID (`client_…`). When set, the page and the REST API need a personal WorkOS sign-in. Needs `SESSION_SECRET` and `ALLOWED_USERS` |
+| `SESSION_SECRET` | none | **Secret.** At least 32 random characters (`openssl rand -hex 32`); encrypts and signs the login cookie. Changing it logs everyone out |
+| `WEB_PASSWORD` | none | **Secret.** One shared password (at least 12 characters) for the page and the REST API. Only used while `WORKOS_CLIENT_ID` is not set |
 | `MCP_AUTH` | `workos` | `workos`: `/mcp` needs a WorkOS AuthKit token (see below). `none`: `/mcp` is open, for local development only |
 | `WORKOS_AUTHKIT_DOMAIN` | none | The AuthKit domain from the WorkOS dashboard, e.g. `youthful-ginger-43.authkit.app`. Without it (and without `MCP_AUTH=none`), `/mcp` is switched off and answers `503`, never open by accident |
-| `ALLOWED_USERS` | none | Required with `WORKOS_AUTHKIT_DOMAIN`. Who may use `/mcp`: WorkOS user IDs (`user_…`) and e-mail addresses, comma-separated, or `*` for everyone who can sign in. The service doesn't start without it, because anyone who can create an AuthKit account gets a valid token |
+| `ALLOWED_USERS` | none | Required with `WORKOS_CLIENT_ID` or `WORKOS_AUTHKIT_DOMAIN`. Who may use the page, the REST API and `/mcp`: WorkOS user IDs (`user_…`) and e-mail addresses, comma-separated, or `*` for everyone who can sign in. The service doesn't start without it, because anyone who can create an AuthKit account gets a valid token |
 
-Apart from `WEB_PASSWORD`, none of these are secrets. The service needs no WorkOS API key: it only checks tokens against AuthKit's public keys.
+Apart from `SESSION_SECRET` and `WEB_PASSWORD`, none of these are secrets. The service needs no WorkOS API key: it only checks tokens against AuthKit's public keys.
 
 ## Deploy to Railway
 
@@ -91,8 +93,10 @@ The public domain comes first, because `PUBLIC_BASE_URL`, the WorkOS Resource In
    - `PUBLIC_BASE_URL` = `https://<domain>` (no trailing slash)
    - `SOURCE_CONTACT` = how the cinema sites can reach you (e-mail or URL)
    - `WORKOS_AUTHKIT_DOMAIN` = your AuthKit domain
-   - `ALLOWED_USERS` = your e-mail (with the WorkOS JWT template) or your `user_…` ID. If you don't know the ID yet, put in a placeholder such as `user_unknown`, sign in once from Claude, and copy the ID from the log line `/mcp refused for user_…`.
-   - `WEB_PASSWORD` = a long password for the page and the REST API. Set this first if the service is online before the rest is done: the showtimes come from the cinemas' sites for personal use only, so they shouldn't be public.
+   - `WORKOS_CLIENT_ID` = the client ID (`client_…`) of the same WorkOS environment
+   - `SESSION_SECRET` = the output of `openssl rand -hex 32`
+   - `ALLOWED_USERS` = `*` for everyone who signs up, or a comma-separated list of e-mails and `user_…` IDs. With `*` the showtimes are effectively public, although the cinemas' sites allow personal use only.
+   - `WEB_PASSWORD` = a long password, if the service should be locked before WorkOS is set up. It stops counting once `WORKOS_CLIENT_ID` is set.
    - `PORT` comes from Railway; `LOG_FORMAT` is already `json` in the image.
 5. **WorkOS:** add the Resource Indicator `https://<domain>/mcp` and turn on CIMD ([WorkOS setup](#workos-setup-dashboard)).
 6. **Claude:** add the connector `https://<domain>/mcp` ([Add to Claude](#add-to-claude)).
@@ -172,9 +176,16 @@ curl -s http://localhost:8080/mcp -H "Content-Type: application/json" -H "Accept
 
 ### The page and the REST API
 
-They are protected separately from `/mcp`, by `WEB_PASSWORD` (see the configuration table): one shared password, a login form at `/login`, and a signed, HttpOnly session cookie (SameSite=Lax, Secure on https) whose key is derived from the password. A wrong password costs a second. The page itself and `/api/*` need the cookie; the static files (stylesheet, script, icon) stay public, because the login page uses them and they hold no data.
+They have their own sign-in, separate from the tokens of `/mcp`:
 
-A personal login instead of a shared password would be an AuthKit login: `/login` redirects to AuthKit, `/auth/callback` exchanges the code with a WorkOS API key, checks `ALLOWED_USERS` and sets the cookie. That needs `WORKOS_CLIENT_ID`, `WORKOS_API_KEY` and session keys, and can replace the password later without touching the page.
+1. `/login` shows a button. `/auth/start` sends the browser to WorkOS, with a random `state` and the hash of a random PKCE verifier; both are kept in an encrypted cookie for ten minutes.
+2. WorkOS signs the user in (or up) and sends the browser back to `/auth/callback` with a code. The `state` must be the one this browser started with, and it works once.
+3. The service redeems the code with the verifier, so it needs no WorkOS API key. An e-mail address only counts if WorkOS has verified it.
+4. Whoever `ALLOWED_USERS` lets in gets an encrypted, HttpOnly session cookie for seven days. The list is checked on every request.
+
+`/logout` ends the session here and at WorkOS. The static files stay public: the login page needs them, and they hold no data.
+
+In the WorkOS dashboard this needs, under *Applications → your app → Redirects*: the redirect URI `<PUBLIC_BASE_URL>/auth/callback` and the sign-out URI `<PUBLIC_BASE_URL>/login`.
 
 ## REST API
 
@@ -256,4 +267,4 @@ Cinema master data lives in [`src/main/resources/cinemas.yaml`](src/main/resourc
 | `sources` | `SourceAdapter` contract, the polite HTTP client (rate limit, retries, robots rules), plus one package per source: `yorck`, `cinestar`, `uci`, `cinemaxx`, `berlinde` | 2–3 |
 | `service` | `mergeSources` (chain first, berlin.de fallback), `Refresher` (fetch plan), `RefreshService` (snapshot, cooldown), daily schedule, `ShowtimeSearch` (query, time window, area, film search, genre filter) | 2–4 |
 | `mcp` | MCP endpoint (stateless Streamable HTTP, DNS-rebinding protection) and the four tools with their text answers | 7 |
-| `auth` | `/mcp` as an OAuth resource server (token check against AuthKit's JWKS, `401` challenge, resource metadata, allowlist); the optional password login for the page and the REST API | 8 |
+| `auth` | `/mcp` as an OAuth resource server (token check against AuthKit's JWKS, `401` challenge, resource metadata, allowlist); the sign-in for the page and the REST API (WorkOS or a shared password) | 8 |

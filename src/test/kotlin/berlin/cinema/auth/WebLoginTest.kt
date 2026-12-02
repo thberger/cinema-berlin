@@ -112,7 +112,7 @@ class WebLoginTest {
     @Test
     fun `the login never redirects to another site`() {
         assertEquals("/?a=1", safeNext("/?a=1"))
-        listOf("//evil.example", "https://evil.example", "/\\evil.example", "evil", null).forEach { assertEquals("/", safeNext(it), "$it") }
+        listOf("//evil.example", "https://evil.example", "/\\evil.example", "/\t/evil.example", "evil", null).forEach { assertEquals("/", safeNext(it), "$it") }
     }
 
     @Test

@@ -168,7 +168,23 @@ a {
   grid-template-columns: minmax(0, 1fr);
 }
 
-.login button {
+.logout {
+  float: right;
+  margin-top: -2.4rem;
+  padding: .75rem 0 .75rem 1rem; /* a 44px tap area around the small text */
+  color: var(--muted);
+  font-size: .9rem;
+}
+
+.login .button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+}
+
+.login button,
+.login .button {
   min-height: 44px;
   border: 0;
   border-radius: 8px;

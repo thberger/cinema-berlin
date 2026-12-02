@@ -15,8 +15,8 @@ data class AppConfig(
     val publicBaseUrl: String,
     /** How site operators can reach whoever runs the service (e-mail or URL); goes into the User-Agent. */
     val sourceContact: String? = null,
-    /** Berlin wall-clock time of the daily refresh (docs/sources.md §9.1). */
-    val refreshAt: LocalTime = DEFAULT_REFRESH_AT,
+    /** Berlin wall-clock times of the planned refreshes, in order (docs/sources.md §9.1). */
+    val refreshAt: List<LocalTime> = DEFAULT_REFRESH_AT,
     /** On-demand refreshes within this time after the last one are ignored. */
     val refreshCooldown: Duration = DEFAULT_REFRESH_COOLDOWN,
     /** Fetch at startup, because the cache is in memory. Turn it off while developing, to spare the sources. */
@@ -39,7 +39,8 @@ data class AppConfig(
         const val DEFAULT_PORT = 8080
         const val MIN_PASSWORD_LENGTH = 12
         const val MIN_SECRET_LENGTH = 32
-        val DEFAULT_REFRESH_AT = LocalTime(14, 0)
+        /** Every four hours, but not at 2 at night: hardly anyone looks then. */
+        val DEFAULT_REFRESH_AT = listOf(6, 10, 14, 18, 22).map { LocalTime(it, 0) }
         val DEFAULT_REFRESH_COOLDOWN = 15.minutes
 
         /**
@@ -65,7 +66,9 @@ data class AppConfig(
             }
 
             val refreshAt = env.nonBlank("REFRESH_AT")?.let { raw ->
-                requireNotNull(LocalTime.Formats.ISO.parseOrNull(raw)) { "REFRESH_AT must be a time like 14:00, but was '$raw'" }
+                raw.split(',').map { it.trim() }.filter { it.isNotEmpty() }.map { time ->
+                    requireNotNull(LocalTime.Formats.ISO.parseOrNull(time)) { "REFRESH_AT must be times like 06:00,14:00, but was '$raw'" }
+                }.distinct().sorted().also { require(it.isNotEmpty()) { "REFRESH_AT must have at least one time, but was '$raw'" } }
             } ?: DEFAULT_REFRESH_AT
 
             val cooldown = env.nonBlank("REFRESH_COOLDOWN_MINUTES")?.let { raw ->
@@ -124,7 +127,12 @@ data class AppConfig(
             require(secret != null && secret.length >= MIN_SECRET_LENGTH) {
                 "SESSION_SECRET must be set when WORKOS_CLIENT_ID is, with at least $MIN_SECRET_LENGTH random characters (openssl rand -hex 32)"
             }
-            return WebAuthConfig.WorkOs(clientId, secret, allowedUsersFrom(env, neededBy = "WORKOS_CLIENT_ID"))
+            return WebAuthConfig.WorkOs(
+                clientId = clientId,
+                sessionSecret = secret,
+                allowedUsers = allowedUsersFrom(env, neededBy = "WORKOS_CLIENT_ID"),
+                refreshUsers = AllowedUsers.Only(entriesOf(env, "REFRESH_USERS")),
+            )
         }
 
         /** One list for both the web login and `/mcp`. Required, so nobody lets everyone in by forgetting it. */
@@ -134,8 +142,12 @@ data class AppConfig(
                     "comma-separated, or * to let in everyone who can sign in"
             }
             if (allowed == "*") return AllowedUsers.Everyone
-            return AllowedUsers.Only(allowed.split(',').map { it.trim() }.filter { it.isNotEmpty() }.toSet())
+            return AllowedUsers.Only(entriesOf(env, "ALLOWED_USERS"))
         }
+
+        /** A comma-separated variable as a set; empty if it isn't set. */
+        private fun entriesOf(env: Map<String, String>, key: String): Set<String> =
+            env.nonBlank(key).orEmpty().split(',').map { it.trim() }.filter { it.isNotEmpty() }.toSet()
 
         /**
          * Treats an empty or whitespace-only variable like a missing one.

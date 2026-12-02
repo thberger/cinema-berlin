@@ -11,8 +11,9 @@ import kotlin.time.Instant
 enum class RefreshTrigger { STARTUP, SCHEDULE, ON_DEMAND }
 
 /**
- * Everything one refresh produced. The next refresh replaces it as a whole: old and new data are
- * never merged (docs/sources.md §9.2), so a showing a source dropped is gone from the service too.
+ * Everything one refresh produced. The next refresh replaces it, so a showing a source dropped is gone
+ * from the service too. The one exception are cinemas that no source covers any more for a day: they
+ * keep what an earlier refresh found (docs/sources.md §9.2, [keepingEarlier]).
  */
 data class Snapshot(
     val trigger: RefreshTrigger,
@@ -66,7 +67,8 @@ data class OutcomeCounts(
  * Builds the snapshot of one refresh: the merged program per date ([mergeSources]) and a status
  * per source. A pure function, so the status rules are tested without any I/O or clock.
  *
- * @param previous the snapshot this one replaces; it only supplies each source's [SourceStatus.lastSuccessAt].
+ * @param previous the snapshot this one replaces; it supplies each source's [SourceStatus.lastSuccessAt]
+ *   and fills the gaps of its days ([keepingEarlier]).
  */
 fun buildSnapshot(
     trigger: RefreshTrigger,
@@ -80,7 +82,10 @@ fun buildSnapshot(
     trigger = trigger,
     startedAt = startedAt,
     finishedAt = finishedAt,
-    days = dates.associateWith { date -> mergeSources(date, cinemas, results) },
+    days = dates.associateWith { date ->
+        val day = mergeSources(date, cinemas, results)
+        previous?.days?.get(date)?.let { day.keepingEarlier(it, loadedAt = previous.finishedAt) } ?: day
+    },
     sources = results.groupBy { it.source }.mapValues { (source, ofSource) ->
         sourceStatus(source, ofSource, lastSuccessBefore = previous?.sources?.get(source)?.lastSuccessAt)
     },

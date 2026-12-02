@@ -3,7 +3,7 @@
 A Kotlin + Ktor service that collects today's showtimes from Berlin cinemas and serves them as a REST API, a small web UI and a remote MCP server for Claude.
 The full brief is in [`kino-berlin-startprompt-en.md`](kino-berlin-startprompt-en.md), and the source research is in [`docs/sources.md`](docs/sources.md).
 
-**Status:** all ten phases of the brief are built. The service fetches all five sources at startup and every day at 14:00 Berlin time, keeps the merged program for today and tomorrow (in memory, and on disk if it has a data folder), and serves it as a JSON API under `/api`, as a web page at `/` and as a remote MCP server at `/mcp`, protected with OAuth 2.1 via WorkOS AuthKit. It deploys to Railway from the `Dockerfile`. The page and the REST API need a WorkOS sign-in once `WORKOS_CLIENT_ID` is set, or a shared password with `WEB_PASSWORD`; with neither they are open.
+**Status:** all ten phases of the brief are built. The service fetches all five sources several times a day (06, 10, 14, 18 and 22 o'clock in Berlin), keeps the merged program for today and tomorrow (in memory, and on disk if it has a data folder), and serves it as a JSON API under `/api`, as a web page at `/` and as a remote MCP server at `/mcp`, protected with OAuth 2.1 via WorkOS AuthKit. It deploys to Railway from the `Dockerfile`. The page and the REST API need a WorkOS sign-in once `WORKOS_CLIENT_ID` is set, or a shared password with `WEB_PASSWORD`; with neither they are open.
 
 ## Architecture
 
@@ -27,7 +27,7 @@ flowchart LR
     claude["Claude"] -->|"OAuth 2.1,<br/>Streamable HTTP"| mcp
 ```
 
-- **Fetching** (`sources`, `service`): a refresh runs at startup, every day at 14:00 Berlin time and on demand. Each adapter returns, per cinema and date, whether its data is *current*, *not yet published*, *stale* or *unreachable*, checked against the requested date. Per cinema, the chain's own site wins, berlin.de is the fallback. The result replaces the previous snapshot as a whole.
+- **Fetching** (`sources`, `service`): a refresh runs at startup (unless the saved data is current), at fixed times of the day and on demand. Each adapter returns, per cinema and date, whether its data is *current*, *not yet published*, *stale* or *unreachable*, checked against the requested date. Per cinema, the chain's own site wins, berlin.de is the fallback. The result replaces the previous snapshot; only a cinema that no source covers any more for a day keeps its earlier showtimes, marked with their load time.
 - **Searching** (`service`): one query model (`ShowtimeQuery`) serves all three interfaces, so the web UI, the REST API and Claude get the same rules and the same answers, including what is missing.
 - **Interfaces** (`api`, `mcp`, `auth`): the REST API and the page are read-only and open; `/mcp` is an OAuth resource server for tokens from WorkOS AuthKit.
 
@@ -65,7 +65,8 @@ With `WEB_PASSWORD=…` in front, the demo has the login too. The demo data cove
 | `PUBLIC_BASE_URL` | `http://localhost:$PORT` | Public URL of the service, without a trailing slash |
 | `LOG_FORMAT` | `plain` | `plain` for readable lines, `json` for structured logs (one JSON object per line) |
 | `SOURCE_CONTACT` | none | How cinema sites can reach you (e-mail address or URL). It goes into the User-Agent; set it in production. Without it, the service logs a warning |
-| `REFRESH_AT` | `14:00` | Berlin wall-clock time of the daily refresh |
+| `REFRESH_AT` | `06:00,10:00,14:00,18:00,22:00` | Berlin wall-clock times of the planned refreshes, comma-separated |
+| `REFRESH_USERS` | none | WorkOS user IDs (`user_…`) or verified e-mails, comma-separated, of those who may start a refresh on the page ("Jetzt aktualisieren"). Nobody unless set |
 | `REFRESH_COOLDOWN_MINUTES` | `15` | On-demand refreshes within this time after the last one are ignored |
 | `REFRESH_ON_STARTUP` | `true` | Fetch right after startup (the cache is in memory). Set it to `false` while developing, to spare the sources on every restart |
 
@@ -106,7 +107,7 @@ The public domain comes first, because `PUBLIC_BASE_URL`, the WorkOS Resource In
 ### Good to know
 
 - **Attach a volume, so a restart keeps the showtimes.** Right-click the service on the project canvas, *Attach volume*, mount path `/data`; or `railway volume add --mount-path /data`. Railway tells the service where it is. The container starts as root only to hand the folder to the user `app`, and the app itself runs as `app`.
-  - After a restart the service uses the saved showtimes and fetches nothing, if they are from the latest 14:00 run or newer.
+  - After a restart the service uses the saved showtimes and fetches nothing, if they are from the latest planned run or newer.
   - Without a volume, every deploy or restart fetches every source again (about 230 requests, six minutes). In the evening that can lose the rest of the day: on Wednesday 2026-12-02, berlin.de had already dropped the current day.
   - A volume is billed by the space used (here well under 1 MB), and a redeploy has a few seconds of downtime.
 - **Watch paths:** set *Settings → Source → Watch Paths* to `src/main/**`, `build.gradle.kts`, `settings.gradle.kts`, `gradle/**`, `docker-entrypoint.sh` and `Dockerfile`, so that changes to the README, docs or tests don't redeploy.
@@ -200,8 +201,8 @@ All responses are JSON and carry `Cache-Control: no-store`, because every answer
 |---|---|
 | `GET /api/showtimes?…` | The showings in the window, chronological, plus the applied query, excluded and unclear titles, cinemas without current data (`gaps`), days the service doesn't hold, and the state of every source. `503` with `Retry-After` until the first refresh after a start is done; `400` with the parameter's name for a bad value or an unknown parameter |
 | `GET /api/cinemas` | The 48 cinemas, and the Bezirke with their Ortsteile for the area filter |
-| `GET /api/sources/status` | Per source: state (`current`, `partial`, `stale`, `unreachable`), last fetch, last success, counts, problems and warnings. Also whether a refresh is running, the last one, and the next daily one |
-| `POST /api/refresh` | Starts a refresh: `202` `started` or `already_running`; `429` `cooling_down` with `Retry-After` within 15 min of the last one |
+| `GET /api/sources/status` | Per source: state (`current`, `partial`, `stale`, `unreachable`), last fetch, last success, counts, problems and warnings. Also whether a refresh is running, the last one, and the next planned one |
+| `POST /api/refresh` | Starts a refresh, for those who may (otherwise `403`): `202` `started` or `already_running`; `429` `cooling_down` with `Retry-After` within 15 min of the last one |
 
 A cinema is in `gaps` when neither its chain's site nor berlin.de reliably covers the day. There is no age limit: "stale" means the answer doesn't cover that day, not that it is old. Each problem has a `kind` and, if known, a `cause` (`day_dropped`, `ends_earlier`, `no_program`, `page_removed`, `bot_check`). A cinema that is closed that day is not a gap.
 
@@ -231,7 +232,7 @@ Each result also lists the excluded titles with their reason, the cinemas in the
 
 ## How fetching works
 
-- **When:** at startup, every day at 14:00, and on demand (with a cooldown). Each refresh fetches today and tomorrow and replaces the previous result completely.
+- **When:** at 06, 10, 14, 18 and 22 o'clock Berlin time, at startup unless the saved data is current, and by hand (`REFRESH_USERS`, with a cooldown). Each refresh fetches today and tomorrow. It replaces the previous result, except where a cinema would otherwise have no data for a day: sites stop listing a day before it is over, so its earlier showtimes stay, marked with their load time.
 - **What:** the four chain sources and berlin.de at the same time, then berlin.de again only for chain cinemas whose chain had no current data. A cold start makes about 230 requests and takes about 6 minutes, because it also loads film details for the genres (up to 150 berlin.de film pages). Later refreshes make about 40.
 - **Politely:** one shared HTTP client with an identifying User-Agent, at least 1 s between two requests to the same host (2 s for berlin.de), retries with backoff for 5xx, 429 and network errors, timeouts, and gzip. Booking hosts and robots.txt-disallowed paths are blocked in the client, redirects included. There is no HTTP cache, deliberately (see [`docs/sources.md`](docs/sources.md) §8).
 

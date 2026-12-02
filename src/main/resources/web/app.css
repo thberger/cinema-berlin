@@ -96,15 +96,43 @@ a {
 }
 
 /* When the data was loaded; highlighted while new data is being loaded. */
+.asof-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .2rem .75rem;
+  margin: .1rem 0 .5rem;
+}
+
+#refresh {
+  min-height: 44px;
+  padding: 0 .9rem;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--card);
+  color: var(--fg);
+  font: inherit;
+  font-size: .9rem;
+  cursor: pointer;
+}
+
+/* An author style for `display` would beat the hidden attribute. */
+#refresh[hidden] {
+  display: none;
+}
+
+#refresh:disabled {
+  opacity: .5;
+  cursor: default;
+}
+
 .asof {
-  margin: .1rem 0 0;
   color: var(--muted);
   font-size: .9rem;
 }
 
 .asof.loading {
   display: inline-block;
-  margin: .3rem 0 .5rem;
   padding: .15rem .6rem;
   border-radius: 10px;
   background: var(--warn-bg);

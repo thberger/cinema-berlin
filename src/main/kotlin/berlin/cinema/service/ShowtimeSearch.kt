@@ -17,6 +17,8 @@ data class FoundShowtime(
     val genres: Set<String>,
     /** The cinema's chain source had no current data, so this comes from berlin.de. */
     val isFallback: Boolean,
+    /** Set if this is from an earlier load, because no source covers the cinema for that day any more. */
+    val keptFrom: Instant?,
     /** Why the genre filter isn't sure about this film; empty if it is. */
     val genreDoubts: List<GenreReason>,
 )
@@ -30,6 +32,9 @@ data class UnclearTitle(val title: String, val reasons: List<GenreReason>, val s
 /** A cinema in the searched area without current data on a day the window touches. */
 data class CoverageGap(val cinema: Cinema, val date: LocalDate, val problems: List<SourceProblem>)
 
+/** A cinema in the searched area whose showtimes for a day are from an earlier load. */
+data class KeptCinema(val cinema: Cinema, val date: LocalDate, val loadedAt: Instant)
+
 /**
  * Everything a search found, and everything it could not see. A result never pretends to be
  * complete: [gaps] and [missingDates] say which cinemas and days are not covered.
@@ -41,6 +46,7 @@ data class SearchResult(
     val excludedTitles: List<ExcludedTitle>,
     val unclearTitles: List<UnclearTitle>,
     val gaps: List<CoverageGap>,
+    val kept: List<KeptCinema>,
     /** Days the window touches that the snapshot doesn't hold, e.g. the day after tomorrow. */
     val missingDates: List<LocalDate>,
     /** When the data was fetched: the end of the refresh that built the snapshot. */
@@ -93,6 +99,7 @@ class ShowtimeSearch(
                         cinema = cinemas.getValue(showtime.cinemaId),
                         genres = titleGenres.of(showtime.filmTitle).keys,
                         isFallback = day.coverage[showtime.cinemaId]?.isFallback == true,
+                        keptFrom = day.coverage[showtime.cinemaId]?.keptFrom,
                         genreDoubts = (verdicts.getValue(showtime.filmTitle) as? GenreVerdict.Unclear)?.reasons.orEmpty(),
                     )
                 }
@@ -107,6 +114,9 @@ class ShowtimeSearch(
                 cinemas.values.mapNotNull { cinema ->
                     day.coverage[cinema.id]?.takeIf { it.isMissing }?.let { CoverageGap(cinema, day.date, it.problems) }
                 }
+            },
+            kept = days.flatMap { day ->
+                cinemas.values.mapNotNull { cinema -> day.coverage[cinema.id]?.keptFrom?.let { KeptCinema(cinema, day.date, it) } }
             },
             missingDates = window.dates.filterNot { it in snapshot.days },
             dataAsOf = snapshot.finishedAt,

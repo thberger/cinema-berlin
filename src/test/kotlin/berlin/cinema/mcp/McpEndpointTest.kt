@@ -133,7 +133,7 @@ class McpEndpointTest {
         assertTrue("  fsk [fsk], Kreuzberg, inside the ring, showtimes from berlin.de" in kreuzberg, kreuzberg)
 
         val status = mcp.callTool("source_status", emptyMap()).text
-        assertTrue("Next daily refresh: Sun 2026-11-29 14:00." in status, status)
+        assertTrue("Next refresh: Sat 2026-11-28 22:00." in status, status)
         assertTrue("\nYorck: current (last success " in status, status)
     }
 

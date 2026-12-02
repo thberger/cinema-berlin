@@ -36,6 +36,8 @@ data class ShowtimesResponse(
     val dataAsOf: String,
     /** A refresh is running; its data will replace this. */
     val refreshing: Boolean,
+    /** Whether whoever asks may start a refresh (`POST /api/refresh`). */
+    val canRefresh: Boolean,
     val showtimes: List<ShowtimeDto>,
     /** Films left out by the genre filter. */
     val excludedTitles: List<ExcludedTitleDto>,
@@ -43,6 +45,8 @@ data class ShowtimesResponse(
     val unclearTitles: List<UnclearTitleDto>,
     /** Cinemas in the area without current data on a day the window touches. */
     val gaps: List<GapDto>,
+    /** Cinemas whose showtimes for a day are from an earlier load, because no source lists that day any more. */
+    val kept: List<KeptDto>,
     /** Days the window touches that the service doesn't hold (it holds today and tomorrow). */
     val missingDates: List<String>,
     /** The state of every source, for the footer; details in `GET /api/sources/status`. */
@@ -82,6 +86,8 @@ data class ShowtimeDto(
     val source: String,
     /** True if this comes from berlin.de because the cinema's own chain site had no current data. */
     val fallback: Boolean,
+    /** Set if this is from an earlier load: when that was. */
+    val keptFrom: String?,
     /** The source's page for the film or booking. A link only; the service never fetches it. */
     val bookingUrl: String?,
     /** The version markers exactly as the source sent them. */
@@ -113,6 +119,9 @@ data class ReasonDto(
 
 @Serializable
 data class GapDto(val cinema: CinemaRefDto, val date: String, val problems: List<ProblemDto>)
+
+@Serializable
+data class KeptDto(val cinema: CinemaRefDto, val date: String, val loadedAt: String)
 
 /** [kind] is one of not_yet_published, stale, unreachable, not_fetched. */
 @Serializable
@@ -157,7 +166,7 @@ data class SourcesStatusResponse(
     val refreshing: Boolean,
     /** Null until the first refresh after the start has finished. */
     val lastRefresh: RefreshDto?,
-    val nextDailyRefreshAt: String,
+    val nextRefreshAt: String,
     val sources: List<SourceStatusDto>,
 )
 
@@ -199,7 +208,7 @@ internal fun Area.toApi(): String = when (this) {
     is Area.Districts -> names.sorted().joinToString(",")
 }
 
-internal fun SearchResult.toResponse(query: ShowtimeQuery, snapshot: Snapshot, refreshing: Boolean) = ShowtimesResponse(
+internal fun SearchResult.toResponse(query: ShowtimeQuery, snapshot: Snapshot, refreshing: Boolean, canRefresh: Boolean) = ShowtimesResponse(
     query = QueryDto(
         date = window.date.toString(),
         from = window.from.toString(),
@@ -212,10 +221,12 @@ internal fun SearchResult.toResponse(query: ShowtimeQuery, snapshot: Snapshot, r
     ),
     dataAsOf = dataAsOf.toString(),
     refreshing = refreshing,
+    canRefresh = canRefresh,
     showtimes = showtimes.map { it.toDto() },
     excludedTitles = excludedTitles.map { ExcludedTitleDto(it.title, it.reason.toDto(), it.showings) },
     unclearTitles = unclearTitles.map { UnclearTitleDto(it.title, it.reasons.map { reason -> reason.toDto() }, it.showings) },
     gaps = gaps.map { it.toDto() },
+    kept = kept.map { KeptDto(it.cinema.toRef(), it.date.toString(), it.loadedAt.toString()) },
     missingDates = missingDates.map { it.toString() },
     sources = snapshot.sourcesInOrder().map { SourceSummaryDto(it.source.apiName, it.source.displayName, it.state.apiName, it.lastSuccessAt?.toString()) },
 )
@@ -231,6 +242,7 @@ private fun FoundShowtime.toDto() = ShowtimeDto(
     genreDoubts = genreDoubts.map { it.toDto() },
     source = showtime.source.apiName,
     fallback = isFallback,
+    keptFrom = keptFrom?.toString(),
     bookingUrl = showtime.bookingUrl,
     rawVersion = showtime.rawVersion,
 )

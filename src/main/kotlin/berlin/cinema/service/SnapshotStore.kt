@@ -184,8 +184,12 @@ private data class SavedShowtime(
 }
 
 @Serializable
-private data class SavedCoverage(val cinema: String, val primary: SourceId, val used: SourceId?, val problems: List<SavedProblem>) {
-    fun toDomain() = CinemaCoverage(CinemaId(cinema), primary, used, problems.map { SourceProblem(it.source, it.kind, it.reason, it.cause) })
+private data class SavedCoverage(val cinema: String, val primary: SourceId, val used: SourceId?, val problems: List<SavedProblem>, val keptFrom: String? = null) {
+    fun toDomain() = CinemaCoverage(
+        CinemaId(cinema), primary, used,
+        problems.map { SourceProblem(it.source, it.kind, it.reason, it.cause) },
+        keptFrom?.let(Instant::parse),
+    )
 
     companion object {
         fun of(coverage: CinemaCoverage) = SavedCoverage(
@@ -193,11 +197,12 @@ private data class SavedCoverage(val cinema: String, val primary: SourceId, val 
             coverage.primarySource,
             coverage.usedSource,
             coverage.problems.map { SavedProblem(it.source, it.kind, it.reason, it.cause) },
+            coverage.keptFrom?.toString(),
         )
     }
 }
 
-/** [cause] has a default, so files written before it existed can still be read. */
+/** [cause], like `keptFrom` above, has a default, so files written before it existed can still be read. */
 @Serializable
 private data class SavedProblem(val source: SourceId, val kind: SourceProblem.Kind, val reason: String, val cause: ProblemCause? = null)
 

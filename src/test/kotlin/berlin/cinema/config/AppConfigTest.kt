@@ -47,7 +47,7 @@ class AppConfigTest {
     fun `the refresh settings default to the owner's decisions`() {
         val config = AppConfig.fromEnv(emptyMap())
 
-        assertEquals(LocalTime(14, 0), config.refreshAt)
+        assertEquals(listOf(6, 10, 14, 18, 22).map { LocalTime(it, 0) }, config.refreshAt)
         assertEquals(15.minutes, config.refreshCooldown)
         assertTrue(config.refreshOnStartup)
         assertNull(config.sourceContact)
@@ -65,9 +65,17 @@ class AppConfigTest {
         )
 
         assertEquals("ops@example.org", config.sourceContact)
-        assertEquals(LocalTime(6, 30), config.refreshAt)
+        assertEquals(listOf(LocalTime(6, 30)), config.refreshAt)
         assertEquals(Duration.ZERO, config.refreshCooldown)
         assertFalse(config.refreshOnStartup)
+    }
+
+    @Test
+    fun `several refresh times are sorted, and one bad one stops the start`() {
+        assertEquals(listOf(LocalTime(8, 0), LocalTime(20, 30)), AppConfig.fromEnv(mapOf("REFRESH_AT" to "20:30, 08:00,20:30")).refreshAt)
+        for (bad in listOf("8 Uhr", "08:00,25:00", ",")) {
+            assertFailsWith<IllegalArgumentException>(bad) { AppConfig.fromEnv(mapOf("REFRESH_AT" to bad)) }
+        }
     }
 
     @Test

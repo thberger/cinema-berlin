@@ -16,6 +16,7 @@ import io.ktor.server.application.install
 import io.ktor.server.application.log
 import io.ktor.server.auth.authenticate
 import io.ktor.server.auth.authentication
+import io.ktor.server.auth.principal
 import io.ktor.server.auth.session
 import io.ktor.server.request.path
 import io.ktor.server.request.queryString
@@ -86,6 +87,16 @@ fun Route.webLogin(config: AppConfig, clock: Clock, workOsHttp: () -> HttpClient
         protected()
         get("/") { call.respondIndexPage() }
     }
+}
+
+/**
+ * Whether the person behind this request may start a refresh. With WorkOS, only the listed users:
+ * anyone may be able to sign up, and each refresh costs the cinema sites requests. Behind the shared
+ * password, or on an open local service, whoever gets this far.
+ */
+fun ApplicationCall.mayRefresh(auth: WebAuthConfig): Boolean = when (auth) {
+    WebAuthConfig.Open, is WebAuthConfig.Password -> true
+    is WebAuthConfig.WorkOs -> principal<WorkOsSession>()?.let { auth.refreshUsers.allows(it.userId, it.email) } == true
 }
 
 // ---------------------------------------------------------------- shared password

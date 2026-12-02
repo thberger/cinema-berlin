@@ -130,12 +130,14 @@ HTTP client rules (all learned from tonight's responses):
 
 ## 9. Decisions (owner, 2026-11-28)
 
-1. **Refresh schedule: once a day at 14:00 Europe/Berlin, plus on demand.** There is no interval job. One run fetches **today and tomorrow** from all sources (~37 requests). In addition, a refresh can be triggered by a request (e.g. `POST /api/refresh`). Consequences for the design:
+1. **Refresh schedule (changed 2026-12-02): 06, 10, 14, 18 and 22 o'clock Europe/Berlin**, about 200 requests a day, plus on demand by listed users. Until then: once a day at 14:00. The original decision follows.
+   **Refresh schedule: once a day at 14:00 Europe/Berlin, plus on demand.** There is no interval job. One run fetches **today and tomorrow** from all sources (~37 requests). In addition, a refresh can be triggered by a request (e.g. `POST /api/refresh`). Consequences for the design:
    - The 14:00 run also fetches tomorrow's full program. Until the next run, mornings are therefore served from the previous day's snapshot.
    - **On-demand refresh needs a cooldown** (proposal: ignore it if the last refresh is < 15 min old). The REST API starts without auth, so otherwise anyone could trigger ~37 upstream requests per call.
    - **Cold start** (proposal): a Railway restart empties the in-memory cache, so an empty cache also counts as "on demand", and the service fetches on startup. Otherwise it would be empty until 14:00.
    - With data that can be up to a day old, every response shows `fetchedAt` per source. The stale and not-yet-published rules from §4 still apply per fetch.
-2. **No snapshot merge.** The service shows exactly what the sources listed at the last fetch; each fetch replaces the previous one. Showings that have already started are filtered out by `from` anyway.
+2. **Gaps keep earlier data (changed 2026-12-02).** A cinema that no source covers any more for a day keeps the showtimes of an earlier load, marked with its time. Everything else is replaced, as originally decided:
+   **No snapshot merge.** The service shows exactly what the sources listed at the last fetch; each fetch replaces the previous one. Showings that have already started are filtered out by `from` anyway.
 3. **Detailed version model:** `sealed interface Version` with `DF`, `OmU`, `OmeU`, `OV`, `DFmeU` (German with English subtitles), `Dub(language)` (e.g. CineStar's Ukrainian dubs) and `Unknown(raw)`. `is3D` is a separate flag.
 4. **Cinema list unchanged:** the 48 cinemas in the YAML. No extra chain cinemas outside the ring, the Planetarium is not hidden, and Kino Zukunft stays out.
 

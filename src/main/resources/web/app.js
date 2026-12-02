@@ -38,6 +38,7 @@ const results = document.getElementById("results");
 const notes = document.getElementById("notes");
 const windowLine = document.getElementById("window");
 const asOfLine = document.getElementById("asof");
+const refreshButton = document.getElementById("refresh");
 
 /** Kept from the URL although the form has no control for them, so a bookmark keeps them. */
 const kept = { from: "", excludeGenres: "" };
@@ -235,6 +236,26 @@ function showProblem(message, retryInSeconds, offerReset = false) {
   );
 }
 
+/** Asks the service to load everything from the cinema sites now. Only shown to people who may. */
+async function startRefresh() {
+  refreshButton.disabled = true;
+  let message = "";
+  try {
+    const response = await fetch("/api/refresh", { method: "POST", headers: { Accept: "application/json" } });
+    const body = await response.json().catch(() => null);
+    if (response.status === 429 && body?.allowedAt) message = `Gerade erst geladen. Wieder möglich ab ${berlinTime(body.allowedAt)} Uhr.`;
+    else if (response.status === 401) message = "Bitte melde dich neu an.";
+    else if (response.status === 403) message = "Dein Konto darf das nicht.";
+    else if (!response.ok) message = `Das hat nicht geklappt (Fehler ${response.status}).`;
+  } catch {
+    message = "Die API ist nicht erreichbar.";
+  }
+  if (!message) return load();
+  refreshButton.disabled = false;
+  asOfLine.className = "asof loading";
+  asOfLine.textContent = message;
+}
+
 // ---------------------------------------------------------------- rendering
 
 function render(data) {
@@ -269,6 +290,8 @@ function showAsOf(data) {
   const loadedAt = `${dayLabel(berlinDate(data.dataAsOf))}, ${berlinTime(data.dataAsOf)} Uhr`;
   asOfLine.className = data.refreshing ? "asof loading" : "asof";
   asOfLine.textContent = data.refreshing ? `Lädt neue Daten · Stand: ${loadedAt}` : `Daten vom ${loadedAt}`;
+  refreshButton.hidden = !data.canRefresh;
+  refreshButton.disabled = data.refreshing;
   if (data.refreshing) retryTimer = setTimeout(load, RELOAD_WHILE_LOADING_MS);
 }
 
@@ -303,6 +326,7 @@ function row(show, sourceNames) {
     el("div", { class: "film" }, title, version, show.is3D && el("span", { class: "badge three-d" }, "3D"), doubt),
     el("div", { class: "where" },
       `${show.cinema.name} · ${show.cinema.ortsteil}`,
+      show.keptFrom && el("span", { class: "via" }, `Stand ${berlinTime(show.keptFrom)} Uhr`),
       show.fallback && el("span", { class: "via", title: "Die Seite des Kinos hatte keine aktuellen Daten." }, "via berlin.de"),
     ),
   );
@@ -335,6 +359,9 @@ function footer(data, sourceNames) {
     list.id = "gaps";
     parts.push(list);
   }
+  if (data.kept.length > 0) {
+    parts.push(details(`Kinos mit älteren Daten (${new Set(data.kept.map((kept) => kept.cinema.id)).size})`, keptItems(data.kept)));
+  }
   if (data.excludedTitles.length > 0) {
     parts.push(details(`Ausgeschlossen (${data.excludedTitles.length})`, data.excludedTitles.map((title) =>
       el("li", {}, el("strong", {}, title.title), ` – ${reasonText(title.reason, sourceNames)} (${title.showings}×)`))));
@@ -362,6 +389,17 @@ function gapItems(gaps, sourceNames) {
   }
   return [...groups.values()].map(({ date, why, names }) =>
     el("li", {}, el("strong", {}, `${dayLabel(date)}: ${why}`), ` – ${names.sort((a, b) => a.localeCompare(b, "de")).join(", ")}`));
+}
+
+/** Sites stop listing a day before it is over; then the last known showtimes stay, with their time. */
+function keptItems(kept) {
+  const groups = new Map();
+  for (const { cinema, date, loadedAt } of kept) {
+    const label = `${dayLabel(date)}: Stand ${dayLabel(berlinDate(loadedAt))}, ${berlinTime(loadedAt)} Uhr`;
+    if (!groups.has(label)) groups.set(label, []);
+    groups.get(label).push(cinema.name);
+  }
+  return [...groups].map(([label, names]) => el("li", {}, el("strong", {}, label), ` – ${names.sort((a, b) => a.localeCompare(b, "de")).join(", ")}`));
 }
 
 function details(summary, items, open = false) {
@@ -398,6 +436,8 @@ async function loadDistricts() {
 }
 
 // ---------------------------------------------------------------- wiring
+
+refreshButton.addEventListener("click", startRefresh);
 
 let searchTimer = null;
 

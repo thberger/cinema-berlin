@@ -83,7 +83,7 @@ private suspend fun RoutingContext.onlyPost() {
 }
 
 /** What a client shows the model about the server as a whole, before any tool is called. */
-private const val INSTRUCTIONS = """Showtimes of 48 Berlin cinemas (Yorck, CineStar, UCI, CinemaxX and independent cinemas via berlin.de) for today and tomorrow, refreshed every day at 14:00 Berlin time.
+private const val INSTRUCTIONS = """Showtimes of 48 Berlin cinemas (Yorck, CineStar, UCI, CinemaxX and independent cinemas via berlin.de) for today and tomorrow, loaded several times a day; source_status says when.
 All times are Berlin wall-clock time. Showings that have already started never appear.
 Language versions: DF = German, OmU = original with German subtitles, OmeU = original with English subtitles, OV = original without subtitles, DFmeU = German with English subtitles.
 list_showtimes leaves out horror unless asked otherwise; where_is_film_playing never filters by genre.

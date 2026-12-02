@@ -5,6 +5,7 @@ import berlin.cinema.api.healthRoutes
 import berlin.cinema.api.installCompression
 import berlin.cinema.api.webUi
 import berlin.cinema.auth.installMcp
+import berlin.cinema.auth.mayRefresh
 import berlin.cinema.auth.webLogin
 import berlin.cinema.auth.workOsHttpClient
 import berlin.cinema.auth.workOsJwks
@@ -23,8 +24,8 @@ import berlin.cinema.service.Refresher
 import berlin.cinema.service.ShowtimeSearch
 import berlin.cinema.service.SnapshotStore
 import berlin.cinema.service.Sources
-import berlin.cinema.service.lastDailyRun
-import berlin.cinema.service.launchDailyRefresh
+import berlin.cinema.service.lastPlannedRun
+import berlin.cinema.service.launchPlannedRefreshes
 import berlin.cinema.sources.PoliteHttpConfig
 import berlin.cinema.sources.politeHttpClient
 import com.auth0.jwk.JwkProvider
@@ -121,11 +122,11 @@ fun Application.module(
     if (store == null) log.info("No DATA_DIR and no Railway volume: the showtimes are kept in memory only")
     val refresh = RefreshService(Refresher(sources, catalog)::fetch, catalog, clock, refreshScope, config.refreshCooldown, store)
     // With saved showtimes that are still current, a restart costs the sources nothing.
-    val isCurrent = refresh.restore(lastPlannedRun = lastDailyRun(clock.now(), config.refreshAt))
+    val isCurrent = refresh.restore(lastPlannedRun = lastPlannedRun(clock.now(), config.refreshAt))
     if (config.refreshOnStartup && !isCurrent) {
         refreshScope.launch { refresh.refresh(RefreshTrigger.STARTUP) }
     }
-    refreshScope.launchDailyRefresh(refresh, config.refreshAt, clock)
+    refreshScope.launchPlannedRefreshes(refresh, config.refreshAt, clock)
 
     val search = ShowtimeSearch(catalog, genreRules, clock)
     val tools = CinemaTools(refresh, search, catalog, clock, config.refreshAt)
@@ -133,7 +134,7 @@ fun Application.module(
     routing {
         healthRoutes()
         webLogin(config, clock, workOsHttp) {
-            apiRoutes(refresh, search, catalog, clock, config.refreshAt)
+            apiRoutes(refresh, search, catalog, clock, config.refreshAt, mayRefresh = { it.mayRefresh(config.webAuth) })
         }
         webUi()
     }
@@ -142,6 +143,6 @@ fun Application.module(
     if (config.webAuth == WebAuthConfig.Open && config.publicBaseUrl.startsWith("https://")) {
         log.warn("The web page and the REST API are open to everyone; set WEB_PASSWORD or WORKOS_CLIENT_ID to require a login")
     }
-    log.info("Cinema Berlin started, public base URL {}, daily refresh at {} Berlin time", config.publicBaseUrl, config.refreshAt)
+    log.info("Cinema Berlin started, public base URL {}, refreshes at {} Berlin time", config.publicBaseUrl, config.refreshAt.joinToString())
     return refresh
 }

@@ -33,7 +33,7 @@ sealed interface RefreshRequest {
 
 /**
  * Owns the current [Snapshot] and decides when a refresh may run (docs/sources.md §9.1): at startup,
- * every day at 14:00 ([launchDailyRefresh]) and on demand ([requestRefresh]). At most one refresh
+ * at fixed times of the day ([launchPlannedRefreshes]) and on demand ([requestRefresh]). At most one refresh
  * runs at a time.
  *
  * The snapshot lives in a [StateFlow]: `snapshot.value` is always the latest one, readable from any
@@ -75,9 +75,7 @@ class RefreshService(
      * refreshes. Returns true if it is as good as what a service without the restart would have, so no
      * startup refresh is needed: it dates from the last planned run or later, and a source delivered.
      *
-     * Not refreshing then is the point. Late in the day the sites list less than at 14:00 (on
-     * 2026-12-02, a Wednesday, berlin.de had dropped the whole day by the evening), and a refresh
-     * replaces the snapshot as a whole.
+     * Not refreshing then spares the sites about 230 requests per restart.
      */
     fun restore(lastPlannedRun: Instant): Boolean {
         val saved = store?.load() ?: return false
@@ -161,6 +159,8 @@ class RefreshService(
             val missing = day.coverage.values.filter { it.isMissing }.map { it.cinemaId.value }
             val fallback = day.coverage.values.filter { it.isFallback }.map { it.cinemaId.value }
             if (missing.isNotEmpty()) log.warn("{}: no current data for {}", day.date, missing.joinToString())
+            val kept = day.coverage.values.filter { it.keptFrom != null }.map { it.cinemaId.value }
+            if (kept.isNotEmpty()) log.info("{}: kept from an earlier load: {}", day.date, kept.joinToString())
             if (fallback.isNotEmpty()) log.info("{}: from berlin.de instead of the chain: {}", day.date, fallback.joinToString())
         }
         snapshot.sources.values.forEach { status ->

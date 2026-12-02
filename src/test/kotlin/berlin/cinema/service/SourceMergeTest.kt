@@ -17,6 +17,53 @@ import kotlin.test.assertTrue
 
 class SourceMergeTest {
 
+    // ---------------------------------------------------------------- keeping earlier data
+
+    private val fskId = CinemaId("fsk")
+    private val afternoonAt = kotlin.time.Instant.parse("2026-11-28T13:00:00Z")
+    private val film = berlin.cinema.testsupport.showtime("fsk", "Sentimental Value", "2026-11-28T21:00")
+
+    private fun dayOf(outcome: CinemaOutcome) = mergeSources(
+        FixtureTime.TODAY, testCatalog.cinemas,
+        listOf(berlin.cinema.testsupport.fetched(SourceId.BERLIN_DE, FixtureTime.TODAY, mapOf(fskId to outcome))),
+    )
+
+    @Test
+    fun `a cinema keeps its earlier showtimes when no source covers the day any more`() {
+        val evening = dayOf(CinemaOutcome.Stale("first day is tomorrow", berlin.cinema.domain.ProblemCause.DAY_DROPPED))
+
+        val day = evening.keepingEarlier(dayOf(CinemaOutcome.Current(listOf(film))), afternoonAt)
+
+        assertEquals(listOf(film), day.showtimes)
+        val coverage = day.coverage.getValue(fskId)
+        assertEquals(afternoonAt, coverage.keptFrom)
+        assertEquals(false, coverage.isMissing)
+        assertEquals("first day is tomorrow", coverage.problems.single().reason, "why there is nothing newer")
+    }
+
+    @Test
+    fun `kept once more, it still says when it was really loaded`() {
+        val gap = dayOf(CinemaOutcome.Stale("gone"))
+        val keptOnce = gap.keepingEarlier(dayOf(CinemaOutcome.Current(listOf(film))), afternoonAt)
+
+        val keptTwice = gap.keepingEarlier(keptOnce, afternoonAt + kotlin.time.Duration.parse("4h"))
+
+        assertEquals(afternoonAt, keptTwice.coverage.getValue(fskId).keptFrom)
+        assertEquals(listOf(film), keptTwice.showtimes)
+    }
+
+    @Test
+    fun `current data always wins, even if it is empty, and a gap stays a gap without earlier data`() {
+        val earlier = dayOf(CinemaOutcome.Current(listOf(film)))
+
+        val cancelled = dayOf(CinemaOutcome.Current(emptyList()))
+        assertEquals(cancelled, cancelled.keepingEarlier(earlier, afternoonAt))
+
+        val gap = dayOf(CinemaOutcome.Stale("gone"))
+        assertEquals(gap, gap.keepingEarlier(gap, afternoonAt))
+    }
+
+
     private val date = FixtureTime.TOMORROW
     private val kant = CinemaId("kant-kino")   // Yorck cinema → primary source YORCK
     private val fsk = CinemaId("fsk")          // independent → berlin.de only

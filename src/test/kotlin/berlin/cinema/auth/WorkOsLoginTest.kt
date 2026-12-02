@@ -179,6 +179,30 @@ class WorkOsLoginTest {
     }
 
     @Test
+    fun `only listed users may start a refresh`() {
+        suspend fun HttpClient.signIn() = apply { comeBack(start()["state"]) }
+
+        withApp { // nobody is listed
+            assertEquals(HttpStatusCode.Forbidden, browser().signIn().post("/api/refresh").status)
+        }
+        withApp(mapOf("REFRESH_USERS" to "user_2")) {
+            assertEquals(HttpStatusCode.Forbidden, browser().signIn().post("/api/refresh").status)
+        }
+        withApp(mapOf("REFRESH_USERS" to "user_2, user_1")) {
+            assertEquals(HttpStatusCode.Unauthorized, browser().post("/api/refresh").status, "not signed in")
+            val browser = browser().signIn()
+            assertEquals(HttpStatusCode.Accepted, browser.post("/api/refresh").status)
+        }
+    }
+
+    @Test
+    fun `being allowed to refresh is not being allowed in`() = withApp(mapOf("ALLOWED_USERS" to "user_2", "REFRESH_USERS" to "user_1")) {
+        val browser = browser()
+        assertEquals(HttpStatusCode.Forbidden, browser.comeBack(browser.start()["state"]).status)
+        assertEquals(HttpStatusCode.Unauthorized, browser.post("/api/refresh").status)
+    }
+
+    @Test
     fun `the web sign-in and the OAuth of mcp work side by side`() =
         withApp(mapOf("WORKOS_AUTHKIT_DOMAIN" to TestTokens.DOMAIN)) {
             assertEquals(HttpStatusCode.Unauthorized, client.get("/api/cinemas").status)

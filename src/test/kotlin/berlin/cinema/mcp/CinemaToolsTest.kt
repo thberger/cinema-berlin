@@ -49,7 +49,7 @@ class CinemaToolsTest {
     private suspend fun TestScope.tools(sources: Sources = programSources(program), refreshFirst: Boolean = true): CinemaTools {
         val refresh = RefreshService(Refresher(sources, testCatalog)::fetch, testCatalog, clock, backgroundScope)
         if (refreshFirst) refresh.refresh(RefreshTrigger.STARTUP)
-        return CinemaTools(refresh, ShowtimeSearch(testCatalog, GenreRules.NONE, clock), testCatalog, clock, LocalTime(14, 0))
+        return CinemaTools(refresh, ShowtimeSearch(testCatalog, GenreRules.NONE, clock), testCatalog, clock, listOf(LocalTime(14, 0)))
     }
 
     /** Kant Kino has no current data anywhere: Yorck shows an old program and berlin.de doesn't list it. */
@@ -129,6 +129,6 @@ class CinemaToolsTest {
         assertEquals("Invalid argument 'area': area must be a string, a number or a list, not an object", objectArgument.text)
 
         val status = tools(refreshFirst = false).sourceStatus().text
-        assertTrue(status.startsWith("No refresh has finished since the start.\nNext daily refresh: Sun 2026-11-29 14:00."), status)
+        assertTrue(status.startsWith("No refresh has finished since the start.\nNext refresh: Sun 2026-11-29 14:00."), status)
     }
 }

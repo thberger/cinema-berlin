@@ -96,6 +96,18 @@ class SnapshotStoreTest {
         assertNull(SnapshotStore(notAFolder).load())
     }
 
+    @Test
+    fun `kept showtimes survive a restart with their time`() = runTest {
+        val evening = buildSnapshot(
+            RefreshTrigger.SCHEDULE, FixtureTime.NOW + 4.hours, FixtureTime.NOW + 4.hours, listOf(FixtureTime.TODAY), testCatalog.cinemas,
+            listOf(unreachable(SourceId.BERLIN_DE, FixtureTime.TODAY)), previous = snapshot,
+        )
+        assertEquals(snapshot.finishedAt, evening.days.getValue(FixtureTime.TODAY).coverage.getValue(CinemaId("fsk")).keptFrom)
+
+        SnapshotStore(dir).save(evening)
+        assertEquals(evening, SnapshotStore(dir).load())
+    }
+
     // ---------------------------------------------------------------- after a restart
 
     private fun service(scope: kotlinx.coroutines.CoroutineScope, clock: kotlin.time.Clock = FixtureTime.clock) =
@@ -134,12 +146,12 @@ class SnapshotStoreTest {
 
     @Test
     fun `the last planned run is today's once its time has come, otherwise yesterday's`() {
-        val twoPm = LocalTime(14, 0)
-        assertEquals(Instant.parse("2026-11-28T13:00:00Z"), lastDailyRun(FixtureTime.NOW, twoPm))
-        assertEquals(Instant.parse("2026-11-28T13:00:00Z"), lastDailyRun(Instant.parse("2026-11-28T13:00:00Z"), twoPm))
-        assertEquals(Instant.parse("2026-11-27T13:00:00Z"), lastDailyRun(Instant.parse("2026-11-28T08:00:00Z"), twoPm))
+        val twoPm = listOf(LocalTime(14, 0))
+        assertEquals(Instant.parse("2026-11-28T13:00:00Z"), lastPlannedRun(FixtureTime.NOW, twoPm))
+        assertEquals(Instant.parse("2026-11-28T13:00:00Z"), lastPlannedRun(Instant.parse("2026-11-28T13:00:00Z"), twoPm))
+        assertEquals(Instant.parse("2026-11-27T13:00:00Z"), lastPlannedRun(Instant.parse("2026-11-28T08:00:00Z"), twoPm))
         // Across the change to summer time, 14:00 is an hour earlier in UTC.
-        assertEquals(Instant.parse("2027-03-28T12:00:00Z"), lastDailyRun(Instant.parse("2027-03-28T20:00:00Z"), twoPm))
+        assertEquals(Instant.parse("2027-03-28T12:00:00Z"), lastPlannedRun(Instant.parse("2027-03-28T20:00:00Z"), twoPm))
     }
 
     @Test
@@ -147,7 +159,7 @@ class SnapshotStoreTest {
         val config = AppConfig.fromEnv(mapOf("DATA_DIR" to dir.toString()))
         val film = showtime("fsk", "Sentimental Value", "2026-11-28T23:30", Version.OmU, setOf("Drama"))
         val afternoon = FixedClock(Instant.parse("2026-11-28T13:00:00Z"))
-        val evening = FixedClock(Instant.parse("2026-11-28T19:00:00Z"))
+        val evening = FixedClock(Instant.parse("2026-11-28T16:30:00Z")) // 17:30: the load at 14:00 is still the latest planned one
 
         testApplication {
             lateinit var refresh: RefreshService

@@ -5,9 +5,10 @@ import berlin.cinema.domain.toBerlinDateTime
 import berlin.cinema.service.RefreshRequest
 import berlin.cinema.service.RefreshService
 import berlin.cinema.service.ShowtimeSearch
-import berlin.cinema.service.nextDailyRun
+import berlin.cinema.service.nextPlannedRun
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
+import io.ktor.server.application.ApplicationCall
 import io.ktor.server.application.createRouteScopedPlugin
 import io.ktor.server.application.install
 import io.ktor.server.response.header
@@ -40,7 +41,8 @@ fun Route.apiRoutes(
     search: ShowtimeSearch,
     catalog: CinemaCatalog,
     clock: Clock,
-    dailyRefreshAt: LocalTime,
+    plannedRefreshes: List<LocalTime>,
+    mayRefresh: (ApplicationCall) -> Boolean,
 ) {
     // Master data doesn't change while the service runs, so its JSON shape is built once.
     val cinemas = catalog.toResponse()
@@ -68,7 +70,7 @@ fun Route.apiRoutes(
                 call.response.header(HttpHeaders.RetryAfter, RETRY_WITHOUT_DATA_SECONDS.toString())
                 return@get call.respond(HttpStatusCode.ServiceUnavailable, ErrorResponse(error))
             }
-            call.respond(search.search(snapshot, query, now).toResponse(query, snapshot, refresh.isRefreshing))
+            call.respond(search.search(snapshot, query, now).toResponse(query, snapshot, refresh.isRefreshing, mayRefresh(call)))
         }
 
         get("/cinemas") {
@@ -81,13 +83,15 @@ fun Route.apiRoutes(
                 SourcesStatusResponse(
                     refreshing = refresh.isRefreshing,
                     lastRefresh = snapshot?.toRefreshDto(),
-                    nextDailyRefreshAt = nextDailyRun(clock.now(), dailyRefreshAt).toString(),
+                    nextRefreshAt = nextPlannedRun(clock.now(), plannedRefreshes).toString(),
                     sources = snapshot?.sourcesInOrder()?.map { it.toDto() }.orEmpty(),
                 ),
             )
         }
 
         post("/refresh") {
+            // Checked here too: hiding the button in the page protects nothing.
+            if (!mayRefresh(call)) return@post call.respond(HttpStatusCode.Forbidden, ErrorResponse("This account may not start a refresh."))
             // `when` over the sealed answer: the compiler checks that every case is handled.
             when (val answer = refresh.requestRefresh()) {
                 RefreshRequest.Started -> call.respond(HttpStatusCode.Accepted, RefreshResponse("started"))

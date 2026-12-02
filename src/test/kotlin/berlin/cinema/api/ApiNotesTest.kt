@@ -104,6 +104,32 @@ class ApiNotesTest {
     }
 
     @Test
+    fun `an evening refresh keeps what the sites no longer list, and says so`() = testApplication {
+        var evening = false
+        val berlinDe = FakeAdapter(SourceId.BERLIN_DE) { dates, cinemas ->
+            dates.map { date ->
+                fetched(SourceId.BERLIN_DE, date, cinemas.associate { cinema ->
+                    cinema.id to if (evening) CinemaOutcome.Stale("first day is tomorrow", ProblemCause.DAY_DROPPED)
+                    else CinemaOutcome.Current(fsk.filter { it.cinemaId == cinema.id && it.start.date == date })
+                })
+            }
+        }
+        lateinit var refresh: berlin.cinema.service.RefreshService
+        application { refresh = module(config, testCatalog, fakeSources(berlinDe), clock) }
+        startApplication()
+        refresh.refresh(RefreshTrigger.SCHEDULE)
+        evening = true
+        refresh.refresh(RefreshTrigger.SCHEDULE)
+
+        val body = showtimes("area=Kreuzberg")
+        assertEquals(listOf("The Rocky Horror Picture Show", "Bugonia"), body.showtimes.map { it.film })
+        assertEquals(setOf("2026-11-28T18:00:00Z"), body.showtimes.map { it.keptFrom }.toSet())
+        assertEquals(emptyList(), body.gaps)
+        assertEquals(setOf("2026-11-28T18:00:00Z"), body.kept.map { it.loadedAt }.toSet())
+        assertEquals(true, body.canRefresh, "an open, local service")
+    }
+
+    @Test
     fun `a day the service doesn't hold is named, with an empty list rather than an error`() = withData {
         val response = client.get("/api/showtimes?date=2026-12-05")
 

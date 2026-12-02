@@ -15,7 +15,7 @@ import berlin.cinema.service.ShowtimeSearch
 import berlin.cinema.service.Snapshot
 import berlin.cinema.service.SourceProblem
 import berlin.cinema.service.SourceStatus
-import berlin.cinema.service.nextDailyRun
+import berlin.cinema.service.nextPlannedRun
 import io.ktor.http.Parameters
 import io.ktor.http.parametersOf
 import kotlinx.datetime.LocalDate
@@ -49,7 +49,7 @@ class CinemaTools(
     private val search: ShowtimeSearch,
     private val catalog: CinemaCatalog,
     private val clock: Clock,
-    private val dailyRefreshAt: LocalTime,
+    private val plannedRefreshes: List<LocalTime>,
 ) {
     fun listShowtimes(arguments: JsonObject?): ToolAnswer = withSnapshot { snapshot ->
         val limit = arguments.limit()
@@ -78,7 +78,7 @@ class CinemaTools(
     }
 
     fun sourceStatus(): ToolAnswer = answering {
-        val nextRun = nextDailyRun(clock.now(), dailyRefreshAt)
+        val nextRun = nextPlannedRun(clock.now(), plannedRefreshes)
         ToolAnswer(Formats.sourceStatus(refresh.snapshot.value, refresh.isRefreshing, nextRun))
     }
 
@@ -198,14 +198,14 @@ internal object Formats {
         }
     }.trimEnd()
 
-    fun sourceStatus(snapshot: Snapshot?, refreshing: Boolean, nextDailyRun: Instant): String = buildString {
+    fun sourceStatus(snapshot: Snapshot?, refreshing: Boolean, nextRun: Instant): String = buildString {
         if (snapshot == null) {
             appendLine(if (refreshing) "The first refresh since the start is running; there is no data yet." else "No refresh has finished since the start.")
         } else {
             appendLine("Last refresh: ${instantText(snapshot.startedAt)} to ${instantText(snapshot.finishedAt)} (${snapshot.trigger.name.lowercase().replace('_', ' ')}), covering ${snapshot.days.keys.sorted().joinToString(" and ")}.")
             if (refreshing) appendLine("A refresh is running right now.")
         }
-        appendLine("Next daily refresh: ${instantText(nextDailyRun)}.")
+        appendLine("Next refresh: ${instantText(nextRun)}.")
         snapshot ?: return@buildString
         appendLine()
         SourceId.entries.mapNotNull { snapshot.sources[it] }.forEach { status ->
@@ -236,6 +236,11 @@ internal object Formats {
                 "${gap.cinema.name} on ${gap.date} (${gap.problems.joinToString(", ") { problemText(it) }})"
             })
         }
+        if (result.kept.isNotEmpty()) {
+            appendLine()
+            appendLine("From an earlier load, because no source lists that day any more: " +
+                result.kept.joinToString("; ") { "${it.cinema.name} on ${it.date} (loaded ${instantText(it.loadedAt)})" })
+        }
         if (result.missingDates.isNotEmpty()) {
             appendLine()
             appendLine("The service holds only today and tomorrow, so nothing is known for ${result.missingDates.joinToString(", ")}.")
@@ -247,6 +252,7 @@ internal object Formats {
     private fun showingLine(found: FoundShowtime, queryDate: LocalDate): String {
         val marks = listOfNotNull(
             "via berlin.de".takeIf { found.isFallback },
+            "earlier load".takeIf { found.keptFrom != null },
             "genre unclear".takeIf { found.genreDoubts.isNotEmpty() },
         )
         val suffix = if (marks.isEmpty()) "" else " (${marks.joinToString(", ")})"

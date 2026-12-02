@@ -122,6 +122,7 @@ class ApiRoutesTest {
                 genreDoubts = emptyList(),
                 source = "berlin_de",
                 fallback = false,
+                keptFrom = null,
                 bookingUrl = null,
                 rawVersion = null,
             ),
@@ -168,7 +169,7 @@ class ApiRoutesTest {
         val before = client.get("/api/sources/status").body(SourcesStatusResponse.serializer())
         assertNull(before.lastRefresh)
         assertEquals(emptyList(), before.sources)
-        assertEquals("2026-11-29T13:00:00Z", before.nextDailyRefreshAt)
+        assertEquals("2026-11-28T21:00:00Z", before.nextRefreshAt)
 
         service.refresh(RefreshTrigger.STARTUP)
 

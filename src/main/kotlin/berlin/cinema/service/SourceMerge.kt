@@ -8,6 +8,7 @@ import berlin.cinema.domain.Showtime
 import berlin.cinema.domain.SourceId
 import berlin.cinema.domain.SourceResult
 import kotlinx.datetime.LocalDate
+import kotlin.time.Instant
 
 /** All showtimes of one day after deduplication, plus where each cinema's data came from. */
 data class DaySchedule(
@@ -25,6 +26,8 @@ data class CinemaCoverage(
     val usedSource: SourceId?,
     /** Sources that were consulted but not used, with the reason. */
     val problems: List<SourceProblem>,
+    /** Set if the showtimes are from an earlier load (see [keepingEarlier]): when that was. */
+    val keptFrom: Instant? = null,
 ) {
     val isFallback: Boolean get() = usedSource != null && usedSource != primarySource
     val isMissing: Boolean get() = usedSource == null
@@ -55,10 +58,33 @@ fun mergeSources(date: LocalDate, cinemas: List<Cinema>, results: List<SourceRes
     return DaySchedule(
         date = date,
         showtimes = decisions.flatMap { it.showtimes }
-            .sortedWith(compareBy<Showtime> { it.start }.thenBy { it.filmTitle }.thenBy { it.cinemaId.value }),
+            .sortedWith(byStart),
         coverage = decisions.associate { it.coverage.cinemaId to it.coverage },
     )
 }
+
+/**
+ * Fills this day's gaps from an [earlier] load of the same day: a cinema that no source covers any
+ * more keeps what was known about it, marked with the time of that load.
+ *
+ * Sites stop listing a day before it is over (on 2026-12-02, berlin.de had dropped the day by the
+ * evening), and films don't stop playing because of it. Only whole gaps are filled. Where a source has
+ * current data, that alone counts, so a cancelled showing never lives on.
+ */
+fun DaySchedule.keepingEarlier(earlier: DaySchedule, loadedAt: Instant): DaySchedule {
+    val kept: Map<CinemaId, CinemaCoverage> = coverage.values.filter { it.isMissing }.mapNotNull { missing ->
+        earlier.coverage[missing.cinemaId]?.takeIf { !it.isMissing }
+            // The new problems say why nothing newer is there; the time is that of the first load it was kept from.
+            ?.let { it.copy(problems = missing.problems, keptFrom = it.keptFrom ?: loadedAt) }
+    }.associateBy { it.cinemaId }
+    if (kept.isEmpty()) return this
+    return copy(
+        showtimes = (showtimes + earlier.showtimes.filter { it.cinemaId in kept }).sortedWith(byStart),
+        coverage = coverage + kept,
+    )
+}
+
+private val byStart = compareBy<Showtime> { it.start }.thenBy { it.filmTitle }.thenBy { it.cinemaId.value }
 
 private class Decision(val coverage: CinemaCoverage, val showtimes: List<Showtime>)
 

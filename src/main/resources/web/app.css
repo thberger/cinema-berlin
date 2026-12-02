@@ -1,47 +1,64 @@
-/* Kino Berlin: one small stylesheet, mobile first. Colours are variables, so dark mode only swaps them. */
+/*
+ * Kino Berlin, "Blaue Stunde": a lit cinema at dusk. One small stylesheet, mobile first, always dark.
+ * The font (Barlow, SIL Open Font License, see fonts/LICENSE.txt) comes from our own server.
+ */
 
-:root {
-  --bg: #fbfaf8;
-  --fg: #1c1b1a;
-  --muted: #6b6762;
-  --line: #e4e0da;
-  --card: #ffffff;
-  --accent: #b4232c;
-  --focus: #1d5fd0;
-  --warn-bg: #fff4d6;
-  --warn-fg: #6b4a00;
-  --v-df: #e9e6e1;
-  --v-df-fg: #3a3835;
-  --v-omu: #d8ecdf;
-  --v-omu-fg: #1d5a34;
-  --v-ov: #dbe6f7;
-  --v-ov-fg: #1e477f;
-  --v-other: #efe3f5;
-  --v-other-fg: #5b2a73;
-  --radius: 10px;
-  color-scheme: light dark;
+@font-face {
+  font-family: "Barlow";
+  font-weight: 400;
+  font-display: swap;
+  src: url("fonts/barlow-latin-400-normal.woff2") format("woff2");
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #141414;
-    --fg: #ecebe8;
-    --muted: #a19c95;
-    --line: #2d2c2a;
-    --card: #1d1c1b;
-    --accent: #ff6b6b;
-    --focus: #7aa7ff;
-    --warn-bg: #3a2e10;
-    --warn-fg: #f3d58a;
-    --v-df: #34322f;
-    --v-df-fg: #d9d6d1;
-    --v-omu: #183826;
-    --v-omu-fg: #9fe0b5;
-    --v-ov: #192c47;
-    --v-ov-fg: #a9c8f5;
-    --v-other: #34203f;
-    --v-other-fg: #dcb6ee;
-  }
+@font-face {
+  font-family: "Barlow";
+  font-weight: 600;
+  font-display: swap;
+  src: url("fonts/barlow-latin-600-normal.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Barlow Condensed";
+  font-weight: 600;
+  font-display: swap;
+  src: url("fonts/barlow-condensed-latin-600-normal.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Barlow Condensed";
+  font-weight: 700;
+  font-display: swap;
+  src: url("fonts/barlow-condensed-latin-700-normal.woff2") format("woff2");
+}
+
+:root {
+  --bg: #0b2430;
+  --panel: #081c27;
+  --card: #123646;
+  --field: #103140;
+  --fg: #fff6e0;
+  --muted: #a9c6d0;
+  --line: #2e5a6b;
+  --amber: #ffd27a;
+  --neon: #ff6a4d;
+  --lamp: #fff3d1;
+  --ink: #141414;
+  --focus: #8fd3ff;
+  --warn-bg: #3f3110;
+  --warn-fg: #ffdf9a;
+  --v-df: #dce6ea;
+  --v-df-fg: #14303c;
+  --v-omu: #ffd27a;
+  --v-omu-fg: #3a2600;
+  --v-ov: #ff8e77;
+  --v-ov-fg: #3b0b00;
+  --v-other: #cdbcf0;
+  --v-other-fg: #2b1754;
+  --radius: 4px;
+  --condensed: "Barlow Condensed", "Arial Narrow", "Roboto Condensed", system-ui, sans-serif;
+  /* Keeps the text in a column of at most 67.5rem, while the backgrounds run to the edges. */
+  --gutter: max(1rem, calc((100% - 67.5rem) / 2));
+  color-scheme: dark;
 }
 
 *,
@@ -56,12 +73,11 @@ html {
 }
 
 body {
-  margin: 0 auto;
-  max-width: 46rem;
-  padding: 0 1rem 3rem;
+  margin: 0;
+  padding: 0 0 3rem;
   background: var(--bg);
   color: var(--fg);
-  font: 16px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font: 16px/1.4 "Barlow", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   overflow-wrap: anywhere;
 }
 
@@ -74,25 +90,63 @@ a {
   outline-offset: 2px;
 }
 
-/* --- Header --- */
+/* --- Header: the cinema, then the bar with the time window --- */
 
-.top {
-  padding: 1rem 0 .5rem;
+/* cinema.svg is never scaled, so the h1 always sits on its light box. On a phone, some sky is cut off. */
+.sky {
+  --cut: clamp(-56px, calc((100vw - 900px) / 4), 0px);
+  position: relative;
+  height: calc(360px + var(--cut));
+  overflow: hidden;
+  background:
+    url("cinema.svg") 50% var(--cut) no-repeat,
+    linear-gradient(#174a5e 0 150px, #23627a 150px 230px, #3a7b8c 230px) 0 var(--cut) no-repeat;
 }
 
-.top h1 {
+.sky h1 {
+  position: absolute;
+  top: calc(264px + var(--cut));
+  left: calc(50% - 182px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 364px;
+  height: 54px;
   margin: 0;
-  font-size: 1.35rem;
-  letter-spacing: -.01em;
+  color: var(--ink);
+  font: 700 46px/1 var(--condensed);
+  letter-spacing: .1em;
+  text-indent: .1em;
+  text-transform: uppercase;
+  white-space: nowrap;
 }
 
-.top h1 a {
+.sky h1 a {
   text-decoration: none;
 }
 
+/* A narrow phone shows less than the whole light box. */
+@media (max-width: 24rem) {
+  .sky h1 {
+    font-size: 42px;
+    letter-spacing: .06em;
+    text-indent: .06em;
+  }
+}
+
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem 1.5rem;
+  padding: 1.1rem var(--gutter) .9rem;
+  background: var(--panel);
+}
+
 .window {
-  margin: .15rem 0 0;
-  color: var(--muted);
+  margin: 0;
+  font: 600 1.75rem/1.15 var(--condensed);
 }
 
 /* When the data was loaded; highlighted while new data is being loaded. */
@@ -100,19 +154,19 @@ a {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: .2rem .75rem;
-  margin: .1rem 0 .5rem;
+  gap: .2rem 1rem;
+  margin: 0;
 }
 
 #refresh {
   min-height: 44px;
-  padding: 0 .9rem;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: var(--card);
+  padding: 0 1rem;
+  border: 1px solid #4c7c8d;
+  border-radius: var(--radius);
+  background: transparent;
   color: var(--fg);
   font: inherit;
-  font-size: .9rem;
+  font-size: .95rem;
   cursor: pointer;
 }
 
@@ -134,21 +188,73 @@ a {
 .asof.loading {
   display: inline-block;
   padding: .15rem .6rem;
-  border-radius: 10px;
+  border-radius: var(--radius);
   background: var(--warn-bg);
   color: var(--warn-fg);
 }
 
-/* --- Filters: two columns on a phone, four on wider screens --- */
+/* --- Filters: folded on a phone, two columns there, six on wide screens --- */
+
+.filter-toggle {
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+  width: 100%;
+  min-height: 46px;
+  padding: .4rem .9rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--field);
+  color: var(--fg);
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.filter-toggle::after {
+  content: "";
+  flex: none;
+  width: .55rem;
+  height: .55rem;
+  margin: -.3rem .2rem 0 auto;
+  border: solid var(--amber);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+
+.filter-toggle[aria-expanded="true"]::after {
+  margin-top: .3rem;
+  transform: rotate(225deg);
+}
+
+.filter-summary {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--muted);
+  font-weight: 400;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (max-width: 39.99rem) {
+  #filters:not(.open) {
+    display: none;
+  }
+}
+
+@media (min-width: 40rem) {
+  .filter-toggle {
+    display: none;
+  }
+}
 
 .filters {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: .5rem .6rem;
-  padding: .75rem;
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  background: var(--card);
+  gap: .75rem;
+  padding: 0 var(--gutter) 1.4rem;
+  background: var(--panel);
 }
 
 .filters label {
@@ -156,7 +262,7 @@ a {
   flex-direction: column;
   gap: .2rem;
   min-width: 0;
-  font-size: .8rem;
+  font-size: .875rem;
   color: var(--muted);
 }
 
@@ -164,11 +270,11 @@ a {
 .filters select,
 .filters input[type="search"] {
   width: 100%;
-  min-height: 44px;
-  padding: .45rem .5rem;
+  min-height: 46px;
+  padding: .45rem .6rem;
   border: 1px solid var(--line);
-  border-radius: 8px;
-  background: var(--bg);
+  border-radius: var(--radius);
+  background: var(--field);
   color: var(--fg);
   font: inherit;
   font-size: 1rem;
@@ -189,7 +295,7 @@ a {
   width: 1.4rem;
   height: 1.4rem;
   margin: 0;
-  accent-color: var(--accent);
+  accent-color: var(--neon);
 }
 
 .filters .search {
@@ -198,24 +304,31 @@ a {
 
 @media (min-width: 40rem) {
   .filters {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
+}
 
-  .filters .search {
-    grid-column: span 2;
+@media (min-width: 60rem) {
+  .filters {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
   }
+}
+
+.filters input::placeholder {
+  color: var(--muted);
+  opacity: 1;
 }
 
 /* --- Login (only when WEB_PASSWORD is set) --- */
 
-.login {
+.filters.login {
+  --gutter: max(1rem, calc((100% - 24rem) / 2));
   grid-template-columns: minmax(0, 1fr);
+  padding-top: 1.4rem;
 }
 
 .logout {
-  float: right;
-  margin-top: -2.4rem;
-  padding: .75rem 0 .75rem 1rem; /* a 44px tap area around the small text */
+  padding: .75rem 0; /* a 44px tap area around the small text */
   color: var(--muted);
   font-size: .9rem;
 }
@@ -231,9 +344,9 @@ a {
 .login .button {
   min-height: 44px;
   border: 0;
-  border-radius: 8px;
-  background: var(--accent);
-  color: #fff;
+  border-radius: var(--radius);
+  background: var(--neon);
+  color: #2b0800;
   font: inherit;
   font-weight: 600;
   cursor: pointer;
@@ -241,11 +354,11 @@ a {
 
 .filters input[type="password"] {
   width: 100%;
-  min-height: 44px;
-  padding: .45rem .5rem;
+  min-height: 46px;
+  padding: .45rem .6rem;
   border: 1px solid var(--line);
-  border-radius: 8px;
-  background: var(--bg);
+  border-radius: var(--radius);
+  background: var(--field);
   color: var(--fg);
   font: inherit;
   font-size: 1rem;
@@ -254,7 +367,7 @@ a {
 /* --- Status line and messages --- */
 
 .status {
-  margin: 1rem 0 .25rem;
+  margin: 1.25rem var(--gutter) .5rem;
   color: var(--muted);
 }
 
@@ -270,7 +383,7 @@ a {
   min-height: 36px;
   padding: .2rem .8rem;
   border: 1px solid currentColor;
-  border-radius: 8px;
+  border-radius: var(--radius);
   background: transparent;
   color: inherit;
   font: inherit;
@@ -279,54 +392,93 @@ a {
 
 /* --- Showtimes in half-hour blocks --- */
 
+.results {
+  padding: 0 var(--gutter);
+}
+
 .results[aria-busy="true"] {
   opacity: .6;
 }
 
 .block {
-  margin: 0;
+  margin: 0 0 1.5rem;
 }
 
 /* Sticky block headings: while scrolling, you always see which half hour you are in. */
 .block h2 {
   position: sticky;
   top: 0;
-  z-index: 1;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: .9rem;
   margin: 0;
-  padding: .55rem 0 .35rem;
+  padding: .5rem 0;
   background: var(--bg);
-  border-bottom: 1px solid var(--line);
-  font-size: .9rem;
+  color: var(--amber);
+  font: 600 1.4rem/1.2 var(--condensed);
   font-variant-numeric: tabular-nums;
-  color: var(--muted);
+}
+
+/* The row of lights next to it. */
+.block h2::after {
+  content: "";
+  flex: 1;
+  border-top: 4px dotted #8a6a2c;
 }
 
 .block ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 20.5rem), 1fr));
+  gap: .75rem;
   margin: 0;
-  padding: 0;
+  padding: .2rem 0 0;
   list-style: none;
 }
 
+/* A card: the time on a light box, then film and cinema. */
 .show {
+  position: relative;
   display: grid;
-  grid-template-columns: 3.4rem minmax(0, 1fr);
-  gap: .1rem .6rem;
-  padding: .6rem 0;
-  border-bottom: 1px solid var(--line);
+  grid-template-columns: 5.25rem minmax(0, 1fr);
+  grid-template-rows: auto 1fr;
+  overflow: hidden;
+  border-radius: var(--radius);
+  background: var(--card);
+}
+
+.show:hover:has(a) {
+  background: #184558;
 }
 
 .show time {
   grid-row: span 2;
-  font-weight: 650;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--lamp);
+  color: var(--ink);
+  font: 700 2rem/1 var(--condensed);
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .film {
+  padding: .7rem .9rem .3rem;
+  font-size: 1.06rem;
   font-weight: 600;
+  line-height: 1.25;
 }
 
 .film a {
   text-decoration: none;
+}
+
+/* The link covers its whole card. */
+.film a::after {
+  content: "";
+  position: absolute;
+  inset: 0;
 }
 
 .film a:hover,
@@ -334,24 +486,40 @@ a {
   text-decoration: underline;
 }
 
+/* The card cuts off what sticks out, so the focus ring goes inside it. */
+.film a:focus-visible {
+  outline: 0;
+}
+
+.film a:focus-visible::after {
+  outline: 3px solid var(--focus);
+  outline-offset: -3px;
+}
+
 .where {
-  color: var(--muted);
-  font-size: .9rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  align-content: flex-start;
+  gap: .25rem .5rem;
+  padding: 0 .9rem .75rem;
+  color: #bcd5dd;
+  font-size: .95rem;
 }
 
 /* --- Badges --- */
 
 .badge {
-  display: inline-block;
-  margin-left: .35rem;
-  padding: .05rem .45rem;
-  border-radius: 999px;
+  /* Above the card's link, so the hover text with the details still shows. */
+  position: relative;
+  z-index: 1;
+  padding: .05rem .5rem;
+  border-radius: 3px;
   background: var(--v-df);
   color: var(--v-df-fg);
-  font-size: .75rem;
+  font-size: .8rem;
   font-weight: 600;
   line-height: 1.5;
-  vertical-align: .1em;
   white-space: nowrap;
 }
 
@@ -380,14 +548,14 @@ a {
 }
 
 .via {
-  margin-left: .35rem;
-  font-size: .8rem;
+  color: var(--muted);
+  font-size: .85rem;
 }
 
 /* --- Footer notes --- */
 
 .notes {
-  margin-top: 1.5rem;
+  padding: 0 var(--gutter);
   color: var(--muted);
   font-size: .9rem;
 }
@@ -405,7 +573,7 @@ a {
   padding: .5rem .75rem;
   border: 1px solid var(--line);
   border-radius: var(--radius);
-  background: var(--card);
+  background: var(--panel);
 }
 
 .notes summary {

@@ -39,6 +39,8 @@ const notes = document.getElementById("notes");
 const windowLine = document.getElementById("window");
 const asOfLine = document.getElementById("asof");
 const refreshButton = document.getElementById("refresh");
+const filterToggle = document.getElementById("filter-toggle");
+const filterSummary = document.getElementById("filter-summary");
 
 /** Kept from the URL although the form has no control for them, so a bookmark keeps them. */
 const kept = { from: "", excludeGenres: "" };
@@ -170,6 +172,17 @@ function updateUntilLabel() {
   form.until.options[0].textContent = wholeDay ? "ganzer Tag" : "2 Std.";
 }
 
+/** What the folded filters say on a phone. Day and times are left out: the line above names them. */
+function updateFilterSummary() {
+  const label = (select) => select.selectedOptions[0]?.textContent ?? "";
+  filterSummary.textContent = [
+    label(form.area),
+    form.versions.value && label(form.versions),
+    form.noHorror.checked ? "ohne Horror" : "mit Horror",
+    form.film.value.trim() && `„${form.film.value.trim()}“`,
+  ].filter(Boolean).join(" · ");
+}
+
 // ---------------------------------------------------------------- loading
 
 let inFlight = null;
@@ -181,6 +194,7 @@ async function load() {
   const controller = new AbortController();
   inFlight = controller;
   clearTimeout(retryTimer);
+  updateFilterSummary();
   results.setAttribute("aria-busy", "true");
 
   // URLSearchParams escapes ":" and ","; both are fine in a query string and read better in a bookmark.
@@ -323,9 +337,10 @@ function row(show, sourceNames) {
 
   return el("li", { class: "show" },
     el("time", { datetime: show.start }, timeOf(show.start)),
-    el("div", { class: "film" }, title, version, show.is3D && el("span", { class: "badge three-d" }, "3D"), doubt),
+    el("div", { class: "film" }, title),
     el("div", { class: "where" },
-      `${show.cinema.name} · ${show.cinema.ortsteil}`,
+      version, show.is3D && el("span", { class: "badge three-d" }, "3D"), doubt,
+      el("span", {}, `${show.cinema.name} · ${show.cinema.ortsteil}`),
       show.keptFrom && el("span", { class: "via" }, `Stand ${berlinTime(show.keptFrom)} Uhr`),
       show.fallback && el("span", { class: "via", title: "Die Seite des Kinos hatte keine aktuellen Daten." }, "via berlin.de"),
     ),
@@ -430,6 +445,7 @@ async function loadDistricts() {
     const loose = [...form.area.children].filter((node) => node.tagName === "OPTION" && !["", "inside_ring"].includes(node.value));
     loose.forEach((option) => option.remove());
     choose(form.area, selected, () => selected, (a, b) => canonicalList(a) === canonicalList(b));
+    updateFilterSummary();
   } catch {
     // Without the list, "Ganz Berlin" and "Im S-Bahn-Ring" still work.
   }
@@ -438,6 +454,11 @@ async function loadDistricts() {
 // ---------------------------------------------------------------- wiring
 
 refreshButton.addEventListener("click", startRefresh);
+
+filterToggle.addEventListener("click", () => {
+  const open = form.classList.toggle("open");
+  filterToggle.setAttribute("aria-expanded", String(open));
+});
 
 let searchTimer = null;
 

@@ -40,6 +40,11 @@ class WebUiTest {
         for (file in listOf("/app.js", "/app.css", "/favicon.svg")) {
             assertEquals(HttpStatusCode.OK, client.get(file).status, file)
         }
+        // Every font and picture the stylesheet names exists, and the policy lets the browser load it.
+        val named = Regex("""url\("([^"]+)"\)""").findAll(client.get("/app.css").bodyAsText()).map { it.groupValues[1] }.toList()
+        assertTrue(named.any { it.endsWith(".woff2") } && named.any { it.endsWith(".svg") }, "found the stylesheet's files: $named")
+        for (file in named) assertEquals(HttpStatusCode.OK, client.get("/$file").status, file)
+        assertTrue("font-src 'self'" in csp && "img-src 'self'" in csp, csp)
         assertEquals(HttpStatusCode.NotFound, client.get("/nothing-here.js").status)
     }
 

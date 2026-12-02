@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="2560" height="360" viewBox="-480 0 2560 360">
+  <!-- The header's background. The sky's three bands are repeated in app.css, for screens wider than this. -->
+  <rect x="-480" width="2560" height="150" fill="#174a5e"/>
+  <rect x="-480" y="150" width="2560" height="80" fill="#23627a"/>
+  <rect x="-480" y="230" width="2560" height="130" fill="#3a7b8c"/>
+  <g id="stars" fill="#fff6e0">
+    <circle cx="120" cy="50" r="1.5"/><circle cx="262" cy="92" r="1.5"/><circle cx="410" cy="38" r="2"/>
+    <circle cx="640" cy="58" r="1.5"/><circle cx="722" cy="104" r="1.5"/><circle cx="838" cy="34" r="2"/>
+    <circle cx="1150" cy="66" r="1.5"/><circle cx="1300" cy="36" r="2"/><circle cx="1480" cy="88" r="1.5"/>
+    <circle cx="-120" cy="72" r="1.5"/><circle cx="-340" cy="40" r="2"/><circle cx="1720" cy="48" r="1.5"/><circle cx="1930" cy="84" r="2"/>
+  </g>
+  <!-- Houses; each side is used twice -->
+  <g id="west">
+    <path d="M0 360V262h70v-34h84v22h60v-50h74v60h52v-28h90v46h70v82z" fill="#12394a"/>
+    <path d="M170 268h8v10h-8zM236 222h8v10h-8zM262 246h8v10h-8zM368 252h8v10h-8z" fill="#ffd27a"/>
+  </g>
+  <use xlink:href="#west" href="#west" x="-500"/>
+  <g id="east">
+    <path d="M1100 360v-92h66v-42h78v30h54v-58h88v48h70v-22h74v44h70v92z" fill="#12394a"/>
+    <path d="M1186 248h8v10h-8zM1326 220h8v10h-8zM1354 256h8v10h-8zM1474 246h8v10h-8z" fill="#ffd27a"/>
+  </g>
+  <use xlink:href="#east" href="#east" x="500"/>
+  <!-- The TV tower -->
+  <g fill="#12394a">
+    <path d="M935 20h2v46h3v18h-8V66h3z"/><path d="M929 84h14l2 12h-18z"/>
+    <circle cx="936" cy="114" r="22"/><path d="M931 132h10l8 228h-26z"/>
+  </g>
+  <rect x="916" y="112" width="40" height="3" fill="#ffd27a"/>
+  <circle cx="936" cy="18" r="3" fill="#ff6a4d"/>
+  <!-- The cinema: upper floor, windows, people -->
+  <rect x="520" y="142" width="560" height="122" fill="#081c27"/>
+  <path d="M532 156h40v96h-40zM577 156h40v96h-40zM622 156h40v96h-40zM667 156h40v96h-40zM712 156h40v96h-40zM757 156h40v96h-40zM802 156h40v96h-40zM847 156h40v96h-40zM892 156h40v96h-40zM937 156h40v96h-40zM982 156h40v96h-40zM1027 156h40v96h-40z" fill="#ffd27a"/>
+  <path d="M622 156h40v30h-40zM757 156h40v30h-40zM892 156h40v30h-40zM1027 156h40v30h-40z" fill="#ffebb8"/>
+  <g fill="#7a4a16">
+    <circle cx="640" cy="212" r="6"/><path d="M630 252v-22q10-14 20 0v22z"/>
+    <circle cx="690" cy="216" r="6"/><path d="M680 252v-18q10-14 20 0v18z"/>
+    <circle cx="868" cy="210" r="6"/><path d="M858 252v-24q10-14 20 0v24z"/>
+    <circle cx="1000" cy="214" r="6"/><path d="M990 252v-20q10-14 20 0v20z"/>
+  </g>
+  <!-- Entrance, light box (its lettering is the page's h1) and the neon sign -->
+  <rect x="560" y="318" width="480" height="42" fill="#0d2c3a"/>
+  <path d="M690 328h50v32h-50zM746 328h50v32h-50zM804 328h50v32h-50zM860 328h50v32h-50z" fill="#ffc45c"/>
+  <rect x="612" y="258" width="376" height="66" rx="3" fill="#081c27"/>
+  <rect x="618" y="264" width="364" height="54" rx="2" fill="#fff3d1"/>
+  <path d="M618 282h364M618 300h364" stroke="#e3cf9b"/>
+  <path d="M781 139v6M789 139v6" stroke="#081c27" stroke-width="4"/>
+  <g fill="none" stroke="#ff6a4d" stroke-width="5" stroke-linejoin="round">
+    <path d="M776 126V94l26 16z"/><circle cx="785" cy="110" r="29"/>
+  </g>
+</svg>

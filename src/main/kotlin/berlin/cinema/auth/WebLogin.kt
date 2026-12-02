@@ -272,13 +272,14 @@ private suspend fun ApplicationCall.respondLoginPage(content: String, problem: S
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="color-scheme" content="light dark">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#174a5e">
   <title>Anmelden · Kino Berlin</title>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/app.css">
 </head>
 <body>
-  <header class="top"><h1>Kino Berlin</h1></header>
+  <header class="top"><div class="sky"><h1>Kino Berlin</h1></div></header>
   $content
   $message
 </body>

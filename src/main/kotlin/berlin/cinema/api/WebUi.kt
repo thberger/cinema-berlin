@@ -20,8 +20,8 @@ import io.ktor.server.routing.Route
  * Headers for the web UI's files.
  *
  * The page loads nothing from anywhere else (no CDN, no tracker), so a strict Content Security
- * Policy costs nothing and makes that a rule the browser enforces: only our own scripts, styles and
- * images, data only from our own API, no inline code, no framing.
+ * Policy costs nothing and makes that a rule the browser enforces: only our own scripts, styles,
+ * images and fonts, data only from our own API, no inline code, no framing.
  */
 internal val webUiHeaders = mapOf(
     "Content-Security-Policy" to listOf(
@@ -29,6 +29,7 @@ internal val webUiHeaders = mapOf(
         "script-src 'self'",
         "style-src 'self'",
         "img-src 'self'",
+        "font-src 'self'",
         "connect-src 'self'",
         "base-uri 'none'",
         "form-action 'self'",

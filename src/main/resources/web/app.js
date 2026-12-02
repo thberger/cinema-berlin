@@ -13,14 +13,31 @@ const RELOAD_EVERY_MS = 2 * 60 * 1000;
 const SEARCH_DELAY_MS = 350;
 const BERLIN = "Europe/Berlin";
 
-const SOURCE_STATE = { current: "aktuell", partial: "teilweise veraltet", stale: "veraltet", unreachable: "nicht erreichbar" };
-const PROBLEM = { not_yet_published: "noch nicht veröffentlicht", stale: "veraltet", unreachable: "nicht erreichbar", not_fetched: "nicht abgefragt" };
+const SOURCE_STATE = { partial: "nicht für alle Kinos Daten", stale: "keine Daten für diese Tage", unreachable: "nicht erreichbar" };
+
+/** Why a source has nothing for a cinema and day: by its cause if the API knows one, otherwise by its kind. */
+const CAUSE = {
+  day_dropped: (source) => `${source} zeigt diesen Tag nicht mehr an`,
+  ends_earlier: (source) => `das Programm bei ${source} endet vor diesem Tag`,
+  no_program: (source) => `kein Programm bei ${source}`,
+  page_removed: (source) => `nicht mehr bei ${source} gelistet`,
+  bot_check: (source) => `${source} blockiert unsere Abfrage`,
+};
+const KIND = {
+  not_yet_published: (source) => `${source} hat diesen Tag noch nicht veröffentlicht`,
+  stale: (source) => `${source} hat keine sicheren Angaben für diesen Tag`,
+  unreachable: (source) => `${source} war nicht erreichbar`,
+  not_fetched: (source) => `keine Antwort von ${source}`,
+};
+/** While the service loads new data, look again soon instead of in two minutes. */
+const RELOAD_WHILE_LOADING_MS = 20 * 1000;
 
 const form = document.getElementById("filters");
 const statusLine = document.getElementById("status");
 const results = document.getElementById("results");
 const notes = document.getElementById("notes");
 const windowLine = document.getElementById("window");
+const asOfLine = document.getElementById("asof");
 
 /** Kept from the URL although the form has no control for them, so a bookmark keeps them. */
 const kept = { from: "", excludeGenres: "" };
@@ -204,6 +221,7 @@ async function load() {
 function showProblem(message, retryInSeconds, offerReset = false) {
   results.replaceChildren();
   notes.replaceChildren();
+  asOfLine.textContent = "";
   const parts = [message];
   if (retryInSeconds) {
     parts.push(` Neuer Versuch in ${retryInSeconds} s.`);
@@ -230,9 +248,13 @@ function render(data) {
   const nothing = query.film
     ? `Keine Vorstellung von „${query.film}“ in diesem Zeitfenster. Probier einen späteren Endzeitpunkt, ein größeres Gebiet oder einen anderen Suchbegriff.`
     : "Keine Vorstellungen in diesem Zeitfenster. Probier einen späteren Endzeitpunkt oder ein größeres Gebiet.";
-  statusLine.textContent = showtimes.length === 0
-    ? nothing
-    : `${showtimes.length} ${showtimes.length === 1 ? "Vorstellung" : "Vorstellungen"}`;
+  const missing = new Set(data.gaps.map((gap) => gap.cinema.id)).size;
+  statusLine.replaceChildren(
+    showtimes.length === 0 ? nothing : `${showtimes.length} ${showtimes.length === 1 ? "Vorstellung" : "Vorstellungen"}`,
+    // Said up here, because without it a short list looks complete.
+    ...(missing === 0 ? [] : [" · ", el("a", { href: "#gaps" }, `${missing} ${missing === 1 ? "Kino" : "Kinos"} ohne Daten`)]),
+  );
+  showAsOf(data);
 
   results.replaceChildren(...blocks(showtimes, query.date).map(([label, rows]) =>
     el("section", { class: "block" },
@@ -241,6 +263,13 @@ function render(data) {
     ),
   ));
   notes.replaceChildren(...footer(data, sourceNames));
+}
+
+function showAsOf(data) {
+  const loadedAt = `${dayLabel(berlinDate(data.dataAsOf))}, ${berlinTime(data.dataAsOf)} Uhr`;
+  asOfLine.className = data.refreshing ? "asof loading" : "asof";
+  asOfLine.textContent = data.refreshing ? `Lädt neue Daten · Stand: ${loadedAt}` : `Daten vom ${loadedAt}`;
+  if (data.refreshing) retryTimer = setTimeout(load, RELOAD_WHILE_LOADING_MS);
 }
 
 /** Half-hour blocks in order, e.g. ["20:00–20:30", [...]]. A block on another day gets the day in front. */
@@ -294,21 +323,17 @@ function reasonText(reason, sourceNames) {
 
 function footer(data, sourceNames) {
   const parts = [];
-  const asOf = `Stand: ${dayLabel(berlinDate(data.dataAsOf))} ${berlinTime(data.dataAsOf)} Uhr`;
-  parts.push(el("p", {}, data.refreshing ? `${asOf} · wird gerade aktualisiert` : asOf));
-
   for (const source of data.sources.filter((s) => s.state !== "current")) {
-    const since = source.lastSuccessAt ? `, zuletzt erfolgreich ${berlinTime(source.lastSuccessAt)} Uhr` : "";
+    const since = source.lastSuccessAt ? `, zuletzt erfolgreich ${dayLabel(berlinDate(source.lastSuccessAt))}, ${berlinTime(source.lastSuccessAt)} Uhr` : "";
     parts.push(el("p", { class: "problem" }, `${source.name}: ${SOURCE_STATE[source.state] ?? source.state}${since}`));
   }
   for (const date of data.missingDates) {
     parts.push(el("p", { class: "problem" }, `Für ${dayLabel(date)} gibt es keine Daten: der Dienst kennt nur heute und morgen.`));
   }
   if (data.gaps.length > 0) {
-    parts.push(details(`Ohne aktuelle Daten (${data.gaps.length})`, data.gaps.map((gap) => {
-      const why = gap.problems.map((problem) => `${sourceNames[problem.source] ?? problem.source} ${PROBLEM[problem.kind] ?? problem.kind}`);
-      return el("li", { title: gap.problems.map((problem) => problem.reason).join("; ") }, `${gap.cinema.name}, ${dayLabel(gap.date)}: ${why.join(", ")}`);
-    }), true));
+    const list = details(`Kinos ohne Daten (${new Set(data.gaps.map((gap) => gap.cinema.id)).size})`, gapItems(data.gaps, sourceNames), true);
+    list.id = "gaps";
+    parts.push(list);
   }
   if (data.excludedTitles.length > 0) {
     parts.push(details(`Ausgeschlossen (${data.excludedTitles.length})`, data.excludedTitles.map((title) =>
@@ -320,6 +345,23 @@ function footer(data, sourceNames) {
   }
   parts.push(el("p", {}, el("a", { href: "/api/sources/status" }, "Zustand der Quellen (JSON)")));
   return parts;
+}
+
+/** One entry per day and reason, with all its cinemas: in the evening, thirty can share the same one. */
+function gapItems(gaps, sourceNames) {
+  const groups = new Map();
+  for (const gap of gaps) {
+    const why = gap.problems.map((problem) => {
+      const phrase = CAUSE[problem.cause] ?? KIND[problem.kind];
+      const source = sourceNames[problem.source] ?? problem.source;
+      return phrase ? phrase(source) : `${source}: ${problem.reason}`;
+    }).join("; ");
+    const key = `${gap.date} ${why}`;
+    if (!groups.has(key)) groups.set(key, { date: gap.date, why, names: [] });
+    groups.get(key).names.push(gap.cinema.name);
+  }
+  return [...groups.values()].map(({ date, why, names }) =>
+    el("li", {}, el("strong", {}, `${dayLabel(date)}: ${why}`), ` – ${names.sort((a, b) => a.localeCompare(b, "de")).join(", ")}`));
 }
 
 function details(summary, items, open = false) {

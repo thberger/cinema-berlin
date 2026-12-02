@@ -118,7 +118,7 @@ internal fun combine(first: SourceResult, firstCinemas: List<Cinema>, second: So
 
 private fun SourceResult.outcomesFor(cinemas: List<Cinema>): Map<CinemaId, CinemaOutcome> = when (this) {
     is SourceResult.Fetched -> this.cinemas
-    is SourceResult.Unreachable -> cinemas.associate { it.id to CinemaOutcome.Unreachable(reason) }
+    is SourceResult.Unreachable -> cinemas.associate { it.id to CinemaOutcome.Unreachable(reason, cause) }
 }
 
 private val SourceResult.warningsOrEmpty: List<String>

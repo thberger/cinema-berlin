@@ -3,6 +3,7 @@ package berlin.cinema.sources.berlinde
 import berlin.cinema.domain.Cinema
 import berlin.cinema.domain.CinemaId
 import berlin.cinema.domain.CinemaOutcome
+import berlin.cinema.domain.ProblemCause
 import berlin.cinema.domain.Showtime
 import berlin.cinema.domain.SourceId
 import berlin.cinema.domain.SourceResult
@@ -128,7 +129,7 @@ private fun PageResult.outcomeOn(
     toShowtime: (Screening) -> Showtime,
 ): CinemaOutcome = when (this) {
     is PageResult.Parsed -> page.outcomeOn(date, publishedDays, toShowtime)
-    is PageResult.Removed -> CinemaOutcome.Unreachable(reason)
+    is PageResult.Removed -> CinemaOutcome.Unreachable(reason, ProblemCause.PAGE_REMOVED)
     is PageResult.Failed -> CinemaOutcome.Unreachable(reason)
 }
 
@@ -146,12 +147,12 @@ internal fun CinemaPage.outcomeOn(
         publishedDays != null && date > publishedDays.endInclusive ->
             CinemaOutcome.NotYetPublished("berlin.de has published days up to ${publishedDays.endInclusive}")
         publishedDays != null && date < publishedDays.start ->
-            CinemaOutcome.Stale("berlin.de lists no past days; its first day is ${publishedDays.start}")
-        !hasProgramBlock -> CinemaOutcome.Stale("page has no 'Filme im …' block")
-        screenings.isEmpty() -> CinemaOutcome.Stale("page lists no showtimes")
+            CinemaOutcome.Stale("berlin.de lists no past days; its first day is ${publishedDays.start}", ProblemCause.DAY_DROPPED)
+        !hasProgramBlock -> CinemaOutcome.Stale("page has no 'Filme im …' block", ProblemCause.NO_PROGRAM)
+        screenings.isEmpty() -> CinemaOutcome.Stale("page lists no showtimes", ProblemCause.NO_PROGRAM)
         date in listedDays -> CinemaOutcome.Current(screenings.filter { it.start.date == date }.map(toShowtime))
         listedDays.any { it > date } -> CinemaOutcome.Current(emptyList())
-        else -> CinemaOutcome.Stale("last listed day is ${listedDays.max()}, before $date")
+        else -> CinemaOutcome.Stale("last listed day is ${listedDays.max()}, before $date", ProblemCause.ENDS_EARLIER)
     }
 }
 

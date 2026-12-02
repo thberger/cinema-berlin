@@ -3,6 +3,7 @@ package berlin.cinema.sources.yorck
 import berlin.cinema.domain.Cinema
 import berlin.cinema.domain.CinemaId
 import berlin.cinema.domain.CinemaOutcome
+import berlin.cinema.domain.ProblemCause
 import berlin.cinema.domain.Showtime
 import berlin.cinema.domain.SourceId
 import berlin.cinema.domain.SourceResult
@@ -83,7 +84,7 @@ internal class YorckProgram(private val page: YorckPage, snapshotTime: Instant) 
                 if (vistaId in coverage.cinemasWithSessions) {
                     CinemaOutcome.Current(sessionsOf(vistaId, date).map(toShowtime))
                 } else {
-                    CinemaOutcome.Stale("the Yorck snapshot has no sessions at all for cinema $vistaId")
+                    CinemaOutcome.Stale("the Yorck snapshot has no sessions at all for cinema $vistaId", ProblemCause.NO_PROGRAM)
                 }
         }
     }

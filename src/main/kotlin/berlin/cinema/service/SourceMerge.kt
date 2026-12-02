@@ -3,6 +3,7 @@ package berlin.cinema.service
 import berlin.cinema.domain.Cinema
 import berlin.cinema.domain.CinemaId
 import berlin.cinema.domain.CinemaOutcome
+import berlin.cinema.domain.ProblemCause
 import berlin.cinema.domain.Showtime
 import berlin.cinema.domain.SourceId
 import berlin.cinema.domain.SourceResult
@@ -29,7 +30,7 @@ data class CinemaCoverage(
     val isMissing: Boolean get() = usedSource == null
 }
 
-data class SourceProblem(val source: SourceId, val kind: Kind, val reason: String) {
+data class SourceProblem(val source: SourceId, val kind: Kind, val reason: String, val cause: ProblemCause? = null) {
     enum class Kind { NOT_YET_PUBLISHED, STALE, UNREACHABLE, NOT_FETCHED }
 }
 
@@ -73,8 +74,8 @@ private fun decide(cinema: Cinema, bySource: Map<SourceId, SourceResult>): Decis
                 return Decision(coverage, outcome.showtimes)
             }
             is CinemaOutcome.NotYetPublished -> problems += SourceProblem(source, SourceProblem.Kind.NOT_YET_PUBLISHED, outcome.reason)
-            is CinemaOutcome.Stale -> problems += SourceProblem(source, SourceProblem.Kind.STALE, outcome.reason)
-            is CinemaOutcome.Unreachable -> problems += SourceProblem(source, SourceProblem.Kind.UNREACHABLE, outcome.reason)
+            is CinemaOutcome.Stale -> problems += SourceProblem(source, SourceProblem.Kind.STALE, outcome.reason, outcome.cause)
+            is CinemaOutcome.Unreachable -> problems += SourceProblem(source, SourceProblem.Kind.UNREACHABLE, outcome.reason, outcome.cause)
             null -> problems += SourceProblem(source, SourceProblem.Kind.NOT_FETCHED, "no data from ${source.host} for this date")
         }
     }
@@ -90,6 +91,6 @@ private fun decide(cinema: Cinema, bySource: Map<SourceId, SourceResult>): Decis
 private fun outcomeFor(cinemaId: CinemaId, source: SourceId, result: SourceResult?): CinemaOutcome? =
     when (result) {
         null -> null
-        is SourceResult.Unreachable -> CinemaOutcome.Unreachable(result.reason)
+        is SourceResult.Unreachable -> CinemaOutcome.Unreachable(result.reason, result.cause)
         is SourceResult.Fetched -> result.cinemas[cinemaId]
     }

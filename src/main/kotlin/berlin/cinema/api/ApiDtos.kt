@@ -116,7 +116,14 @@ data class GapDto(val cinema: CinemaRefDto, val date: String, val problems: List
 
 /** [kind] is one of not_yet_published, stale, unreachable, not_fetched. */
 @Serializable
-data class ProblemDto(val source: String, val kind: String, val reason: String)
+data class ProblemDto(
+    val source: String,
+    val kind: String,
+    /** In English, for people who look into it. Clients phrase the problem by [cause] and [kind]. */
+    val reason: String,
+    /** day_dropped, ends_earlier, no_program, page_removed, bot_check, or null. */
+    val cause: String? = null,
+)
 
 @Serializable
 data class SourceSummaryDto(val id: String, val name: String, val state: String, val lastSuccessAt: String?)
@@ -240,7 +247,7 @@ private fun GenreReason.toDto(): ReasonDto = when (this) {
 private fun CoverageGap.toDto() = GapDto(
     cinema = cinema.toRef(),
     date = date.toString(),
-    problems = problems.map { ProblemDto(it.source.apiName, it.kind.apiName, it.reason) },
+    problems = problems.map { ProblemDto(it.source.apiName, it.kind.apiName, it.reason, it.cause?.apiName) },
 )
 
 internal fun Snapshot.sourcesInOrder(): List<SourceStatus> = SourceId.entries.mapNotNull { sources[it] }

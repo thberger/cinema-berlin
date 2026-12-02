@@ -6,6 +6,7 @@ import berlin.cinema.domain.Cinema
 import berlin.cinema.domain.CinemaCatalog
 import berlin.cinema.domain.CinemaId
 import berlin.cinema.domain.CinemaOutcome
+import berlin.cinema.domain.ProblemCause
 import berlin.cinema.domain.Showtime
 import berlin.cinema.domain.SourceId
 import berlin.cinema.domain.SourceResult
@@ -102,7 +103,10 @@ private class DemoAdapter(override val id: SourceId, private val catalog: Cinema
         val index = catalog.cinemas.indexOf(cinema)
         return when {
             id != SourceId.BERLIN_DE && cinema.id in fallbackCinemas -> CinemaOutcome.Stale("demo: the chain site shows last week")
-            cinema.id == gapCinema && date != clock.todayInBerlin() -> CinemaOutcome.Stale("demo: last listed day is ${clock.todayInBerlin()}")
+            cinema.id == gapCinema && date != clock.todayInBerlin() -> CinemaOutcome.Stale("demo: list ends early", ProblemCause.ENDS_EARLIER)
+            id == SourceId.BERLIN_DE && date == clock.todayInBerlin() && index % 5 == 0 && cinema.primarySource == id ->
+                CinemaOutcome.Stale("demo: day dropped", ProblemCause.DAY_DROPPED)
+            cinema.id == CinemaId("wolf") -> CinemaOutcome.Unreachable("demo: HTTP 410", ProblemCause.PAGE_REMOVED)
             else -> CinemaOutcome.Current(programFor(cinema, index, date, id, now))
         }
     }

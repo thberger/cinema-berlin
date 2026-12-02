@@ -31,7 +31,29 @@ sealed interface SourceResult {
         override val date: LocalDate,
         override val fetchedAt: Instant,
         val reason: String,
+        val cause: ProblemCause? = null,
     ) : SourceResult
+}
+
+/**
+ * The causes a person can make something of, as a fixed list next to the free text of the reason, so
+ * that clients can phrase them in their own language. `null` where none of them fits.
+ */
+enum class ProblemCause {
+    /** The source's list starts after the requested day: it has dropped the day already. */
+    DAY_DROPPED,
+
+    /** The source covers the requested day in general, but this cinema's list ends before it. */
+    ENDS_EARLIER,
+
+    /** The source knows the cinema, but lists no program for it. */
+    NO_PROGRAM,
+
+    /** The source no longer has a page for the cinema. */
+    PAGE_REMOVED,
+
+    /** The source wants to know whether a human is asking. It is never worked around. */
+    BOT_CHECK,
 }
 
 /** What a source says about one cinema on the requested date. */
@@ -48,8 +70,8 @@ sealed interface CinemaOutcome {
     data class NotYetPublished(val reason: String) : CinemaOutcome
 
     /** The source has data, but it doesn't verifiably cover the requested date for this cinema. Never served as current. */
-    data class Stale(val reason: String) : CinemaOutcome
+    data class Stale(val reason: String, val cause: ProblemCause? = null) : CinemaOutcome
 
     /** This cinema's request failed while others from the same source succeeded (e.g. one berlin.de page). */
-    data class Unreachable(val reason: String) : CinemaOutcome
+    data class Unreachable(val reason: String, val cause: ProblemCause? = null) : CinemaOutcome
 }

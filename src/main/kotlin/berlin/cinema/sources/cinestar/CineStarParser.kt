@@ -2,6 +2,7 @@ package berlin.cinema.sources.cinestar
 
 import berlin.cinema.domain.Cinema
 import berlin.cinema.domain.CinemaOutcome
+import berlin.cinema.domain.ProblemCause
 import berlin.cinema.domain.Showtime
 import berlin.cinema.domain.SourceId
 import berlin.cinema.domain.Version
@@ -71,8 +72,8 @@ internal fun CineStarResponse.outcomeFor(date: LocalDate): CinemaOutcome = when 
     is CineStarResponse.WrongCinema ->
         CinemaOutcome.Stale("Response lists showtimes for CineStar cinema ${foundIds.joinToString()} instead of $expectedId")
     is CineStarResponse.Program -> when {
-        showings.none { it.isRegular } -> CinemaOutcome.Stale("Response has no regular film showtimes")
-        date < fetchedOn -> CinemaOutcome.Stale("CineStar drops shows once they start, so the past date $date is not covered")
+        showings.none { it.isRegular } -> CinemaOutcome.Stale("Response has no regular film showtimes", ProblemCause.NO_PROGRAM)
+        date < fetchedOn -> CinemaOutcome.Stale("CineStar drops shows once they start, so the past date $date is not covered", ProblemCause.DAY_DROPPED)
         // Today is always in the published film week; it may be thin because started shows are gone.
         date == fetchedOn -> CinemaOutcome.Current(showtimesOn(date))
         horizon == null -> CinemaOutcome.NotYetPublished("CineStar shows no regular program after $fetchedOn yet")

@@ -3,6 +3,7 @@ package berlin.cinema.sources.cinemaxx
 import berlin.cinema.domain.Cinema
 import berlin.cinema.domain.CinemaId
 import berlin.cinema.domain.CinemaOutcome
+import berlin.cinema.domain.ProblemCause
 import berlin.cinema.domain.SourceId
 import berlin.cinema.domain.SourceResult
 import berlin.cinema.domain.toBerlinDateTime
@@ -179,7 +180,7 @@ class CinemaxxAdapter(
     ): CinemaOutcome =
         when (this) {
             is DayListing.Covered if date < today ->
-                CinemaOutcome.Stale("CinemaxX drops shows once they start, so the past date $date is not covered")
+                CinemaOutcome.Stale("CinemaxX drops shows once they start, so the past date $date is not covered", ProblemCause.DAY_DROPPED)
             is DayListing.Covered if date > today && !regularDays.isRegular(date) ->
                 CinemaOutcome.NotYetPublished("CinemaxX: ${regularDays.thinDayReason(date)}")
             is DayListing.Covered -> CinemaOutcome.Current(

@@ -3,6 +3,7 @@ package berlin.cinema.service
 import berlin.cinema.config.AppConfig
 import berlin.cinema.domain.CinemaId
 import berlin.cinema.domain.CinemaOutcome
+import berlin.cinema.domain.ProblemCause
 import berlin.cinema.domain.SourceId
 import berlin.cinema.domain.Version
 import berlin.cinema.module
@@ -30,6 +31,7 @@ import java.nio.file.Path
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.hours
@@ -49,7 +51,7 @@ class SnapshotStoreTest {
         listOf(Version.DF, Version.OmU, Version.OmeU, Version.OV, Version.DFmeU, Version.Dub("Ukrainisch"), Version.Unknown("SV,x"))
             .mapIndexed { i, version -> showtime("fsk", "Мавка „$i“ \"x\"", "2026-11-28T1$i:15", version, setOf("Drama", "Horror")) }
             .let { it + it.first().copy(is3D = true, bookingUrl = "https://example.org/?a=1&b=2", rawVersion = "OmU,3D", sourceFilmId = "42") },
-        outcomes = mapOf(Triple(SourceId.YORCK, kant, FixtureTime.TODAY) to CinemaOutcome.Stale("old")),
+        outcomes = mapOf(Triple(SourceId.YORCK, kant, FixtureTime.TODAY) to CinemaOutcome.Stale("old", ProblemCause.DAY_DROPPED)),
     )
 
     @Test
@@ -72,6 +74,17 @@ class SnapshotStoreTest {
             Files.writeString(file, bad)
             assertNull(store.load(), bad.take(30))
         }
+    }
+
+    @Test
+    fun `a file from before causes existed can still be read`() = runTest {
+        val store = SnapshotStore(dir)
+        store.save(snapshot)
+        Files.writeString(file, Files.readString(file).replace(Regex(""","cause":("DAY_DROPPED"|null)"""), ""))
+
+        val old = assertNotNull(store.load())
+        assertEquals(snapshot.days.mapValues { it.value.showtimes }, old.days.mapValues { it.value.showtimes })
+        assertNull(old.days.getValue(FixtureTime.TODAY).coverage.getValue(kant).problems.first().cause)
     }
 
     @Test

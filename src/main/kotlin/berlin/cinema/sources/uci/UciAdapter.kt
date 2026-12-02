@@ -3,6 +3,7 @@ package berlin.cinema.sources.uci
 import berlin.cinema.domain.Cinema
 import berlin.cinema.domain.CinemaId
 import berlin.cinema.domain.CinemaOutcome
+import berlin.cinema.domain.ProblemCause
 import berlin.cinema.domain.SourceId
 import berlin.cinema.domain.SourceResult
 import berlin.cinema.sources.HttpOutcome
@@ -45,7 +46,9 @@ class UciAdapter(
         if (cinemas.isNotEmpty() && readPages.isEmpty()) {
             val reason = pages.mapNotNull { (cinemaId, page) -> (page as? CinemaPage.Failed)?.let { "$cinemaId: ${it.reason}" } }
                 .joinToString("; ")
-            return dates.map { date -> SourceResult.Unreachable(id, date, fetchedAt, reason) }
+            // One cause for the whole source only if every cinema failed for it.
+            val cause = pages.values.map { (it as? CinemaPage.Failed)?.cause }.distinct().singleOrNull()
+            return dates.map { date -> SourceResult.Unreachable(id, date, fetchedAt, reason, cause) }
         }
 
         val warnings = readPages.flatMap { page -> page.program.warnings.map { "UCI site ${page.request.siteId}: $it" } }
@@ -69,14 +72,14 @@ class UciAdapter(
         return when (val response = http.fetchText(url) { accept(ContentType.Text.Html) }) {
             // Cloudflare usually sends its challenge with HTTP 403; name it, so the status page says what happened.
             is HttpOutcome.Failed ->
-                if (response.headers[CF_MITIGATED] == "challenge") CinemaPage.Failed("Cloudflare challenge from $url")
+                if (response.headers[CF_MITIGATED] == "challenge") CinemaPage.Failed("Cloudflare challenge from $url", ProblemCause.BOT_CHECK)
                 else CinemaPage.Failed(response.reason)
             is HttpOutcome.Ok -> read(response, url, UciRequest(cinema.id, siteId, fetchedAt))
         }
     }
 
     private fun read(response: HttpOutcome.Ok, url: String, request: UciRequest): CinemaPage {
-        if (response.headers[CF_MITIGATED] == "challenge") return CinemaPage.Failed("Cloudflare challenge from $url")
+        if (response.headers[CF_MITIGATED] == "challenge") return CinemaPage.Failed("Cloudflare challenge from $url", ProblemCause.BOT_CHECK)
         val page = try {
             UciProgramParser.parse(response.body)
         } catch (e: CancellationException) {
@@ -85,7 +88,7 @@ class UciAdapter(
             return CinemaPage.Failed("Unreadable page from $url: ${e::class.simpleName}: ${e.message}")
         }
         return when (page) {
-            UciPage.BotChallenge -> CinemaPage.Failed("Cloudflare challenge instead of the program from $url")
+            UciPage.BotChallenge -> CinemaPage.Failed("Cloudflare challenge instead of the program from $url", ProblemCause.BOT_CHECK)
             is UciPage.Program -> CinemaPage.Read(page, request)
         }
     }
@@ -93,12 +96,12 @@ class UciAdapter(
     /** One cinema's request: a page that was read, or why there is none. */
     private sealed interface CinemaPage {
         data class Read(val program: UciPage.Program, val request: UciRequest) : CinemaPage
-        data class Failed(val reason: String) : CinemaPage
+        data class Failed(val reason: String, val cause: ProblemCause? = null) : CinemaPage
     }
 
     private fun CinemaPage.outcomeOn(date: LocalDate): CinemaOutcome = when (this) {
         is CinemaPage.Read -> program.outcomeOn(date, request)
-        is CinemaPage.Failed -> CinemaOutcome.Unreachable(reason)
+        is CinemaPage.Failed -> CinemaOutcome.Unreachable(reason, cause)
     }
 
     private companion object {

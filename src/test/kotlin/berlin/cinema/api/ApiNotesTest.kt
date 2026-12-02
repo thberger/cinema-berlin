@@ -3,6 +3,7 @@ package berlin.cinema.api
 import berlin.cinema.config.AppConfig
 import berlin.cinema.domain.CinemaId
 import berlin.cinema.domain.CinemaOutcome
+import berlin.cinema.domain.ProblemCause
 import berlin.cinema.domain.SourceId
 import berlin.cinema.domain.Version
 import berlin.cinema.module
@@ -55,7 +56,7 @@ class ApiNotesTest {
             dates.map { date ->
                 fetched(SourceId.BERLIN_DE, date, cinemas.associate { cinema ->
                     cinema.id to when (cinema.id) {
-                        kant -> CinemaOutcome.Stale("last listed day is 2026-11-27")
+                        kant -> CinemaOutcome.Stale("last listed day is 2026-11-27", ProblemCause.ENDS_EARLIER)
                         else -> CinemaOutcome.Current(fsk.filter { it.cinemaId == cinema.id && it.start.date == date })
                     }
                 })
@@ -85,7 +86,7 @@ class ApiNotesTest {
                     "2026-11-28",
                     listOf(
                         ProblemDto("yorck", "stale", "old snapshot"),
-                        ProblemDto("berlin_de", "stale", "last listed day is 2026-11-27"),
+                        ProblemDto("berlin_de", "stale", "last listed day is 2026-11-27", "ends_earlier"),
                     ),
                 ),
             ),
@@ -99,7 +100,7 @@ class ApiNotesTest {
         val json = Json.parseToJsonElement(client.get("/api/showtimes?area=Charlottenburg").bodyAsText()).jsonObject
 
         val problem = json.getValue("gaps").jsonArray.single().jsonObject.getValue("problems").jsonArray.first().jsonObject
-        assertEquals(setOf("source", "kind", "reason"), problem.keys)
+        assertEquals(setOf("source", "kind", "reason", "cause"), problem.keys)
     }
 
     @Test

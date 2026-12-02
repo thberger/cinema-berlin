@@ -1,6 +1,7 @@
 package berlin.cinema.service
 
 import berlin.cinema.domain.CinemaId
+import berlin.cinema.domain.ProblemCause
 import berlin.cinema.domain.Showtime
 import berlin.cinema.domain.SourceId
 import berlin.cinema.domain.Version
@@ -184,20 +185,21 @@ private data class SavedShowtime(
 
 @Serializable
 private data class SavedCoverage(val cinema: String, val primary: SourceId, val used: SourceId?, val problems: List<SavedProblem>) {
-    fun toDomain() = CinemaCoverage(CinemaId(cinema), primary, used, problems.map { SourceProblem(it.source, it.kind, it.reason) })
+    fun toDomain() = CinemaCoverage(CinemaId(cinema), primary, used, problems.map { SourceProblem(it.source, it.kind, it.reason, it.cause) })
 
     companion object {
         fun of(coverage: CinemaCoverage) = SavedCoverage(
             coverage.cinemaId.value,
             coverage.primarySource,
             coverage.usedSource,
-            coverage.problems.map { SavedProblem(it.source, it.kind, it.reason) },
+            coverage.problems.map { SavedProblem(it.source, it.kind, it.reason, it.cause) },
         )
     }
 }
 
+/** [cause] has a default, so files written before it existed can still be read. */
 @Serializable
-private data class SavedProblem(val source: SourceId, val kind: SourceProblem.Kind, val reason: String)
+private data class SavedProblem(val source: SourceId, val kind: SourceProblem.Kind, val reason: String, val cause: ProblemCause? = null)
 
 @Serializable
 private data class SavedSource(

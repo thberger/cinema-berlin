@@ -1,7 +1,9 @@
 package berlin.cinema.api
 
 import berlin.cinema.config.AppConfig
+import berlin.cinema.domain.ProblemCause
 import berlin.cinema.module
+import berlin.cinema.service.SourceProblem
 import berlin.cinema.testsupport.fakeSources
 import berlin.cinema.testsupport.testCatalog
 import io.ktor.client.request.get
@@ -72,6 +74,18 @@ class WebUiTest {
             val status = client.get("/api/showtimes") { parameter(name, value) }.status
             assertEquals(HttpStatusCode.ServiceUnavailable, status, "$name=$value")
         }
+    }
+
+    @Test
+    fun `the page has a phrase for every cause and kind of a gap`() = testApplication {
+        application { module(config, testCatalog, fakeSources()) }
+        val script = client.get("/app.js").bodyAsText()
+
+        fun phrases(name: String) = Regex("""const $name = \{(.*?)\n};""", RegexOption.DOT_MATCHES_ALL).find(script)
+            ?.let { block -> Regex("""(\w+): \(source\)""").findAll(block.groupValues[1]).map { it.groupValues[1] }.toSet() }
+
+        assertEquals(ProblemCause.entries.map { it.apiName }.toSet(), phrases("CAUSE"))
+        assertEquals(SourceProblem.Kind.entries.map { it.apiName }.toSet(), phrases("KIND"))
     }
 
     @Test

@@ -130,7 +130,7 @@ A single page at `/`: plain HTML, CSS and JavaScript in [`src/main/resources/web
 
 - **Data:** only from the REST API (`/api/showtimes`, `/api/cinemas`). The page has no other data path.
 - **Filters in the URL:** the page's query parameters are exactly those of `GET /api/showtimes`, so a bookmark is a saved search, e.g. `/?lead=15&area=inside_ring&versions=OmU,OmeU,OV`. A test checks that the page uses no parameter the API doesn't know.
-- **Layout:** showtimes in half-hour blocks with sticky headings; each row has time, film (linked to the source's page), cinema and Ortsteil, a version badge, and markers for 3D, an unclear genre and a berlin.de fallback. The footer lists sources that aren't current, cinemas without current data, and the excluded and unclear titles with their reasons.
+- **Layout:** showtimes in half-hour blocks with sticky headings; each row has time, film (linked to the source's page), cinema and Ortsteil, a version badge, and markers for 3D, an unclear genre and a berlin.de fallback. The header says when the data was loaded, and whether new data is being loaded. Next to the number of showings is the number of cinemas without data, linked to the footer, which groups them by reason (e.g. "berlin.de zeigt diesen Tag nicht mehr an"). The footer also lists sources with problems, and the excluded and unclear titles with their reasons.
 - **Phone first:** readable at 375 px without horizontal scrolling, 44 px tap targets, 16 px inputs (no zoom on iOS). Light and dark follow `prefers-color-scheme`.
 - **States:** "no data yet" after a start (retries by itself), API unreachable, a bad filter in a bookmark (with a reset), and no showings in the window.
 - **Fresh:** reloads every two minutes and when the page comes back into view, so started showings drop out.
@@ -202,6 +202,8 @@ All responses are JSON and carry `Cache-Control: no-store`, because every answer
 | `GET /api/cinemas` | The 48 cinemas, and the Bezirke with their Ortsteile for the area filter |
 | `GET /api/sources/status` | Per source: state (`current`, `partial`, `stale`, `unreachable`), last fetch, last success, counts, problems and warnings. Also whether a refresh is running, the last one, and the next daily one |
 | `POST /api/refresh` | Starts a refresh: `202` `started` or `already_running`; `429` `cooling_down` with `Retry-After` within 15 min of the last one |
+
+A cinema is in `gaps` when neither its chain's site nor berlin.de reliably covers the day. There is no age limit: "stale" means the answer doesn't cover that day, not that it is old. Each problem has a `kind` and, if known, a `cause` (`day_dropped`, `ends_earlier`, `no_program`, `page_removed`, `bot_check`). A cinema that is closed that day is not a gap.
 
 Why a title was excluded or is unclear comes structured, so each client can phrase it: a `code` (`source_genre`, `always_excluded`, `no_genre`, `title_mentions`, `only_berlin_de_genre`) with `genre`, `term` and `sources` where they apply, plus the same in English as `message`.
 

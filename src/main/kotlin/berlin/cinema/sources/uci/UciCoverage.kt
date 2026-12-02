@@ -2,6 +2,7 @@ package berlin.cinema.sources.uci
 
 import berlin.cinema.domain.CinemaId
 import berlin.cinema.domain.CinemaOutcome
+import berlin.cinema.domain.ProblemCause
 import berlin.cinema.domain.Showtime
 import berlin.cinema.domain.SourceId
 import berlin.cinema.domain.toBerlinDateTime
@@ -45,7 +46,7 @@ internal data class UciRequest(val cinemaId: CinemaId, val siteId: String, val f
  */
 internal fun UciPage.Program.outcomeOn(date: LocalDate, request: UciRequest): CinemaOutcome {
     staleReason(request)?.let { return CinemaOutcome.Stale(it) }
-    if (date < request.today) return CinemaOutcome.Stale("UCI lists no past days; the page starts on ${request.today}")
+    if (date < request.today) return CinemaOutcome.Stale("UCI lists no past days; the page starts on ${request.today}", ProblemCause.DAY_DROPPED)
 
     val showtimes = performances.filter { it.start.date == date }.map { it.toShowtime(request) }
     if (date == request.today) return CinemaOutcome.Current(showtimes)

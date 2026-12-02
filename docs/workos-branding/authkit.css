@@ -1,0 +1,19 @@
+/* WorkOS AuthKit, "Blaue Stunde". Paste into Branding > Custom CSS. The colours are those of app.css. */
+.ak-Card {
+  --card-background-color: #123646;
+  background-color: #123646;
+}
+
+.ak-Heading {
+  color: #fff6e0;
+}
+
+.ak-TextField {
+  background-color: #103140;
+  color: #fff6e0;
+}
+
+.ak-TextField input::placeholder {
+  color: #a9c6d0;
+  opacity: 1;
+}
